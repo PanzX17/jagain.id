@@ -22,3 +22,4 @@ storage/framework/sessions/*
 storage/framework/views/*
 storage/framework/testing
 storage/app/training/*
+database/*.sqlite*
