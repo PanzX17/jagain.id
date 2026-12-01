@@ -35,9 +35,16 @@ COPY deploy/docker/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY deploy/docker/start.sh /usr/local/bin/start.sh
 RUN sed -i 's/\r$//' /usr/local/bin/start.sh \
     && chmod +x /usr/local/bin/start.sh \
-    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs storage/app/training \
-    && chown -R www-data:www-data storage bootstrap/cache \
+    && useradd -m -u 1000 user \
+    && sed -i 's/APACHE_RUN_USER=www-data/APACHE_RUN_USER=user/g; s/APACHE_RUN_GROUP=www-data/APACHE_RUN_GROUP=user/g' /etc/apache2/envvars \
+    && echo 'ServerName localhost' >> /etc/apache2/apache2.conf \
+    && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/training database \
+        /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chown -R user:user /var/www/html /etc/apache2/ports.conf /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
     # 512 MB di paket gratis: batasi jumlah proses Apache
     && printf '<IfModule mpm_prefork_module>\nStartServers 2\nMinSpareServers 1\nMaxSpareServers 3\nMaxRequestWorkers 6\n</IfModule>\n' > /etc/apache2/mods-available/mpm_prefork.conf
+
+USER user
+EXPOSE 7860
 
 CMD ["start.sh"]
