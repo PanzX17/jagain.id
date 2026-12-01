@@ -1,0 +1,30 @@
+# Ubuntu 22.04/24.04 — jalankan sebagai user dengan sudo
+sudo apt update
+sudo apt install -y nginx mysql-server php8.2-fpm php8.2-{mysql,mbstring,xml,curl,zip,bcmath} \
+                    composer nodejs npm python3-venv certbot python3-certbot-nginx
+
+# 1. Kode aplikasi
+sudo mkdir -p /var/www/jagainid && sudo chown $USER: /var/www/jagainid
+git clone <repo-anda> /var/www/jagainid && cd /var/www/jagainid
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+
+# 2. Database & .env
+sudo mysql -e "CREATE DATABASE cyber_waf; CREATE USER 'jagain'@'localhost' IDENTIFIED BY 'GANTI_PASSWORD'; GRANT ALL ON cyber_waf.* TO 'jagain'@'localhost';"
+cp .env.example .env && php artisan key:generate
+#   edit .env: APP_ENV=production, APP_DEBUG=false, APP_URL=https://waf.domain-anda.com,
+#              DB_*, WAF_PYTHON=/var/www/jagainid/.venv/bin/python
+php artisan migrate --force
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+sudo chown -R www-data: storage bootstrap/cache Dataset models
+
+# 3. Layanan AI (FastAPI)
+python3 -m venv .venv && .venv/bin/pip install fastapi uvicorn scikit-learn pandas joblib
+sudo cp deploy/jagain-id.service /etc/systemd/system/   # isi: lihat tab "systemd"
+sudo systemctl enable --now jagain-id
+
+# 4. Web server + HTTPS
+sudo cp deploy/nginx.conf /etc/nginx/sites-available/jagainid   # isi: lihat tab "Nginx"
+sudo ln -s /etc/nginx/sites-available/jagainid /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d waf.domain-anda.com

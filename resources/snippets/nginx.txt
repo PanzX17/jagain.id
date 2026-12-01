@@ -1,0 +1,20 @@
+# /etc/nginx/sites-available/jagainid
+server {
+    listen 80;
+    server_name waf.domain-anda.com;
+    root /var/www/jagainid/public;
+    index index.php;
+
+    client_max_body_size 60M;   # unggah dataset (WAF_DATASET_MAX_MB + sedikit cadangan)
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    location ~ /\.(?!well-known) { deny all; }
+}

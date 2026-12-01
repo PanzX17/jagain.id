@@ -1,0 +1,58 @@
+<?php
+// app/Http/Middleware/JagainWaf.php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Http;
+
+class JagainWaf
+{
+    // Field yang TIDAK dikirim ke WAF (kata sandi & token).
+    private const SENSITIVE = ['password', 'password_confirmation', 'current_password', '_token'];
+
+    public function handle(Request $request, Closure $next)
+    {
+        $query = $request->getQueryString() ?? '';
+        $body = Arr::except($request->isJson() ? $request->json()->all() : $request->post(), self::SENSITIVE);
+
+        // Request tanpa input (halaman biasa, file statis) tidak perlu diperiksa.
+        if ($query === '' && $body === []) {
+            return $next($request);
+        }
+
+        try {
+            $verdict = Http::timeout(2)->connectTimeout(1)->acceptJson()
+                ->withHeaders(['X-API-Key' => config('services.jagain.key')])
+                ->post(rtrim(config('services.jagain.url'), '/') . '/api/v1/inspect-traffic', [
+                    'url'          => $request->url(),
+                    'method'       => $request->method(),
+                    'query_params' => $query,
+                    'body'         => json_encode($body),
+                    'ip_address'   => $request->ip(),
+                ]);
+
+            if ($verdict->successful() && $verdict->json('action') === 'BLOCKED') {
+                abort(403, 'Permintaan diblokir. Kode insiden: #' . $verdict->json('log_id'));
+            }
+        } catch (ConnectionException $e) {
+            report($e); // WAF tidak terjangkau: request tetap diteruskan (fail-open)
+        }
+
+        return $next($request);
+    }
+}
+
+// ── config/services.php: tambahkan ───────────────────────────────
+'jagain' => [
+    'url' => env('JAGAIN_URL'),
+    'key' => env('JAGAIN_API_KEY'),
+],
+
+// ── bootstrap/app.php: daftarkan untuk semua request ─────────────
+->withMiddleware(function (Middleware $middleware) {
+    $middleware->append(\App\Http\Middleware\JagainWaf::class);
+})

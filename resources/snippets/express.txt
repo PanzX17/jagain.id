@@ -1,0 +1,50 @@
+// jagain-waf.js — Node.js 18+ / Express
+const SENSITIVE = ['password', 'password_confirmation', '_csrf'];
+
+module.exports = function jagainWaf({
+  url = process.env.JAGAIN_URL,
+  key = process.env.JAGAIN_API_KEY,
+  timeoutMs = 2000,
+} = {}) {
+  return async (req, res, next) => {
+    const query = req.originalUrl.includes('?') ? req.originalUrl.split('?')[1] : '';
+    const body = { ...(req.body || {}) };
+    SENSITIVE.forEach((f) => delete body[f]);
+
+    if (!query && Object.keys(body).length === 0) return next(); // tidak ada input
+
+    try {
+      const r = await fetch(`${url.replace(/\/$/, '')}/api/v1/inspect-traffic`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-API-Key': key },
+        body: JSON.stringify({
+          url: `${req.protocol}://${req.get('host')}${req.path}`,
+          method: req.method,
+          query_params: query,
+          body: JSON.stringify(body),
+          ip_address: req.ip,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (r.ok) {
+        const verdict = await r.json();
+        if (verdict.action === 'BLOCKED') {
+          return res.status(403).send(`Permintaan diblokir. Kode insiden: #${verdict.log_id}`);
+        }
+      }
+    } catch (err) {
+      console.error('jagain.id tidak terjangkau:', err.message); // fail-open
+    }
+    next();
+  };
+};
+
+// ── app.js ───────────────────────────────────────────────────────
+const express = require('express');
+const jagainWaf = require('./jagain-waf');
+
+const app = express();
+app.set('trust proxy', 1);              // agar req.ip berisi IP pengunjung asli di balik proxy/Nginx
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
+app.use(jagainWaf());                 // pasang SEBELUM route aplikasi

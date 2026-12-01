@@ -1,0 +1,51 @@
+# jagain_waf.py — Flask (pip install requests)
+import json
+import os
+
+import requests
+from flask import abort, request
+
+SENSITIVE = {"password", "password_confirmation", "csrf_token"}
+
+
+def init_jagain(app, url=None, key=None, timeout=2):
+    url = (url or os.environ["JAGAIN_URL"]).rstrip("/")
+    key = key or os.environ["JAGAIN_API_KEY"]
+
+    @app.before_request
+    def inspect_request():
+        query = request.query_string.decode()
+        if request.is_json:
+            data = request.get_json(silent=True) or {}
+        else:
+            data = request.form.to_dict()
+        body = {k: v for k, v in data.items() if k not in SENSITIVE} if isinstance(data, dict) else data
+
+        if not query and not body:
+            return None  # tidak ada input
+
+        try:
+            r = requests.post(
+                f"{url}/api/v1/inspect-traffic",
+                headers={"X-API-Key": key, "Accept": "application/json"},
+                json={
+                    "url": request.base_url,
+                    "method": request.method,
+                    "query_params": query,
+                    "body": json.dumps(body),
+                    "ip_address": request.remote_addr,
+                },
+                timeout=timeout,
+            )
+            if r.ok and r.json().get("action") == "BLOCKED":
+                abort(403, f"Permintaan diblokir. Kode insiden: #{r.json().get('log_id')}")
+        except requests.RequestException:
+            pass  # WAF tidak terjangkau: fail-open
+        return None
+
+
+# ── app.py ───────────────────────────────────────────────────────
+# from flask import Flask
+# from jagain_waf import init_jagain
+# app = Flask(__name__)
+# init_jagain(app)
