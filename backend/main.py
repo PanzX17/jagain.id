@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List
+import json
 import joblib
 import os
 import re
@@ -106,6 +107,14 @@ def reload_models(request: Request):
         raise HTTPException(status_code=500, detail="Model files could not be loaded.")
     return {"status": "reloaded"}
 
+def test_accuracy() -> Optional[str]:
+    """Akurasi data uji dari pelatihan terakhir; None jika belum ada."""
+    try:
+        with open(os.path.join(MODEL_DIR, "metrics.json"), encoding="utf-8") as f:
+            return f"{json.load(f)['scores']['accuracy']}%"
+    except (OSError, ValueError, KeyError):
+        return None
+
 @app.get("/health")
 def health_check():
     return {
@@ -113,7 +122,7 @@ def health_check():
         "service": "jagain.id Anomaly Detection Core",
         "model_loaded": vectorizer is not None and rf_model is not None,
         "algorithm": "TF-IDF Vectorizer + Random Forest Classifier (100 Trees)",
-        "accuracy": "99.49%",
+        "accuracy": test_accuracy(),
         "version": "2.0.0"
     }
 
@@ -130,8 +139,12 @@ def predict_payload(request: PayloadRequest):
     try:
         raw_text = normalize_payload(request.payload.strip())
         X_vec = vectorizer.transform([raw_text])
-        prediction = int(rf_model.predict(X_vec)[0])
-        probabilities = rf_model.predict_proba(X_vec)[0]
+        # Hanya "/" berarti request tanpa input pengunjung: tidak ada yang bisa diserang.
+        if not raw_text.strip("/ "):
+            probabilities = [1.0, 0.0]
+        else:
+            probabilities = rf_model.predict_proba(X_vec)[0]
+        prediction = int(probabilities[1] > probabilities[0])
         confidence = float(probabilities[prediction] * 100)
         
         attack_type = "Normal Traffic"

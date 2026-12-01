@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-19T07:20:48+00:00",
-  "manifest_hash": "40bc7f3df1779df269ff3095f3a01e9f0ea36d818513dd968f7a6731ce390bcc",
+  "generated_at": "2026-12-01T00:26:42+00:00",
+  "manifest_hash": "617acb572ef5c72b52d862a03a920c598a04c39f5cf40fd1f6a2b2c99c8c5471",
   "datasets": [
     {
       "name": "SQL Injection",
@@ -13,16 +13,22 @@
       "rows": 10916,
       "normal": 3593,
       "attack": 7323
+    },
+    {
+      "name": "Data tambahan sintetis (traversal, SQLi, normal)",
+      "rows": 9737,
+      "normal": 5241,
+      "attack": 4496
     }
   ],
   "dataset": {
-    "raw_rows": 44605,
-    "clean_rows": 41821,
-    "removed_rows": 2784,
-    "normal": 23120,
-    "attack": 18701,
-    "train_rows": 33456,
-    "test_rows": 8365
+    "raw_rows": 54349,
+    "clean_rows": 51558,
+    "removed_rows": 2791,
+    "normal": 28361,
+    "attack": 23197,
+    "train_rows": 41246,
+    "test_rows": 10312
   },
   "model": {
     "vectorizer": "TfidfVectorizer",
@@ -34,15 +40,15 @@
     "random_state": 42
   },
   "scores": {
-    "accuracy": 99.49,
-    "precision": 99.92,
-    "recall": 98.93,
-    "f1": 99.42
+    "accuracy": 99.82,
+    "precision": 99.96,
+    "recall": 99.63,
+    "f1": 99.79
   },
   "confusion_matrix": {
-    "tn": 4621,
-    "fp": 3,
-    "fn": 40,
-    "tp": 3701
+    "tn": 5670,
+    "fp": 2,
+    "fn": 17,
+    "tp": 4623
   }
 }

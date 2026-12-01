@@ -91,7 +91,8 @@ def main():
         X_train, X_test, y_train, y_test = split(df)
 
         report.update(step=f"Membuat fitur TF-IDF dari {len(X_train)} baris latih")
-        vectorizer = TfidfVectorizer(max_features=5000)
+        # Per karakter (bukan per kata): tanda seperti ../ ' = < adalah penanda utama serangan
+        vectorizer = TfidfVectorizer(analyzer="char", ngram_range=(1, 4), max_features=5000)
         X_train_vec = vectorizer.fit_transform(X_train)
 
         report.update(step="Melatih Random Forest (100 pohon)")
