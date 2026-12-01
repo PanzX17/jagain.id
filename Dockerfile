@@ -26,6 +26,10 @@ COPY public ./public
 RUN npm run build
 
 FROM app
+# Nilai bawaan hosting, jadi cukup ADMIN_EMAIL dan ADMIN_PASSWORD yang diisi. Bisa ditimpa dari panel hosting.
+ENV APP_ENV=production APP_DEBUG=false TRUST_PROXIES=true LOG_CHANNEL=stderr \
+    DB_CONNECTION=sqlite DB_DATABASE=/var/www/html/database/database.sqlite \
+    SESSION_DRIVER=database SESSION_SECURE_COOKIE=true CACHE_STORE=database QUEUE_CONNECTION=database
 COPY --from=assets /build/public/build ./public/build
 COPY deploy/docker/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY deploy/docker/start.sh /usr/local/bin/start.sh
