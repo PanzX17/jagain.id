@@ -1,40 +1,61 @@
 @extends('layouts.base', ['assets' => ['resources/css/auth.css', 'resources/js/auth.js']])
 
 @section('title', 'Paket · jagain.id')
-@section('body-class', 'au-body')
+@section('body-class', 'au-body pr-body')
+
+@php
+  // Nama, harga, dan batas website dari config/waf.php. Fitur hanya yang benar-benar ada di aplikasi.
+  $descriptions = [
+    'free' => 'Untuk mencoba perlindungan pada satu website.',
+    'pro' => 'Untuk memantau beberapa website sekaligus.',
+    'business' => 'Untuk tim atau agensi dengan banyak website.',
+  ];
+@endphp
 
 @section('body')
-<main class="au">
-  <div class="au-wrap">
-    <div class="au-brand">
-      @include('partials.jagain-logo', ['class' => 'au-logo'])
-      <span class="au-brand-name">jagain<span>.id</span></span>
-    </div>
+<main class="pr">
+  <h1 class="pr-title">Choose your Plan</h1>
+  <p class="pr-sub">Discover the perfect plan tailored just for you.</p>
+  <p class="pr-note">Simulasi: tidak ada pembayaran sungguhan.</p>
 
-    <div class="au-card" id="au-card">
-      <h1 class="au-title au-i" style="--i:0">Pilih paket</h1>
-      <p class="au-lead au-i" style="--i:1">Simulasi: tidak ada pembayaran sungguhan.</p>
+  <div class="pr-grid">
+    @foreach ($plans as $key => $p)
+      @php $hot = $key === 'pro'; @endphp
+      <section class="pr-card {{ $hot ? 'pr-card-hot' : '' }}" aria-labelledby="plan-{{ $key }}">
+        @if ($hot)<span class="pr-badge">MOST POPULAR</span>@endif
+        <h2 id="plan-{{ $key }}" class="pr-name">{{ $p['label'] }}</h2>
+        <p class="pr-billing">Billed monthly</p>
+        <p class="pr-cost"><span>${{ $p['price'] }}</span> / month</p>
+        <p class="pr-desc">{{ $descriptions[$key] ?? '' }}</p>
+        <ul class="pr-features">
+          @foreach ([$p['sites'] . ' website terhubung', 'Deteksi SQL injection, XSS, dan path traversal', 'Dashboard pemantauan', 'Log forensik website Anda'] as $feature)
+            <li>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+              <span>{{ $feature }}</span>
+            </li>
+          @endforeach
+        </ul>
 
-      <div class="au-form">
-        @foreach ($plans as $key => $p)
-          <div class="au-plan au-i" style="--i:{{ $loop->index + 2 }}">
-            <span><strong>{{ $p['label'] }}</strong> {{ $p['sites'] }} website<br><span class="au-price">${{ $p['price'] }}/bulan</span></span>
-            @if ($key === $current)
-              <span class="au-price">Paket Anda</span>
-            @elseif ($p['price'] === 0)
-              <form action="{{ route('plans.choose', $key) }}" method="POST">@csrf<button type="submit" class="au-pick">Pilih</button></form>
-            @else
-              <a href="{{ route('plans.checkout', $key) }}" class="au-pick">Pilih</a>
-            @endif
-          </div>
-        @endforeach
-      </div>
+        @php $btn = 'pr-btn ' . ($hot ? 'pr-btn-solid' : 'pr-btn-line'); @endphp
+        <div class="pr-action">
+          @if ($key === $current)
+            <span class="pr-btn pr-btn-current">Paket Anda</span>
+          @elseif ($p['price'] === 0)
+            <form action="{{ route('plans.choose', $key) }}" method="POST">@csrf<button type="submit" class="{{ $btn }}" aria-describedby="plan-{{ $key }}">Get it now</button></form>
+          @else
+            <a href="{{ route('plans.checkout', $key) }}" class="{{ $btn }}" aria-describedby="plan-{{ $key }}">Get it now</a>
+          @endif
+        </div>
+      </section>
+    @endforeach
+  </div>
 
-      <p class="au-lead au-i" style="--i:5; margin-top:18px">@if ($current)<a href="{{ route('dashboard') }}" style="color:var(--mint); font-weight:600">Kembali ke dashboard</a>@endif</p>
-      @unless ($current)
-        <form action="{{ route('logout') }}" method="POST" class="au-i" style="--i:5">@csrf<button type="submit" class="au-pick">Keluar</button></form>
-      @endunless
-    </div>
+  <div class="pr-foot">
+    @if ($current)
+      <a href="{{ route('dashboard') }}">Kembali ke dashboard</a>
+    @else
+      <form action="{{ route('logout') }}" method="POST">@csrf<button type="submit">Keluar</button></form>
+    @endif
   </div>
 </main>
 @endsection
