@@ -16,13 +16,13 @@
       ['id' => 'logs', 'label' => 'Log forensik', 'icon' => 'scroll-text', 'can' => 'logs.view', 'badge' => 'blocked24'],
     ]],
     ['label' => 'Workspace', 'items' => [
-      ['id' => 'sites', 'label' => 'Hubungkan website', 'icon' => 'globe', 'can' => null, 'children' => [
-        ['id' => 'sites-keys', 'label' => 'Kelola website & API key', 'can' => null],
-        ['id' => 'sites-guide', 'label' => 'Panduan & middleware', 'can' => null],
-        ['id' => 'sites-reference', 'label' => 'Uji & referensi API', 'can' => null],
+      ['id' => 'sites', 'label' => 'Hubungkan website', 'icon' => 'globe', 'can' => 'api.manage', 'children' => [
+        ['id' => 'sites-keys', 'label' => 'Kelola website & API key', 'can' => 'api.manage'],
+        ['id' => 'sites-guide', 'label' => 'Panduan & middleware', 'can' => 'api.manage'],
+        ['id' => 'sites-reference', 'label' => 'Uji & referensi API', 'can' => 'api.manage'],
       ]],
       ['id' => 'model-ai', 'label' => 'Model AI', 'icon' => 'chart-column', 'can' => null, 'alert' => 'engine', 'children' => [
-        ['id' => 'model', 'label' => 'Evaluasi & metrik', 'can' => null],
+        ['id' => 'model', 'label' => 'Evaluasi & metrik', 'can' => 'model.view'],
         ['id' => 'datasets', 'label' => 'Dataset & pelatihan', 'can' => 'datasets.view'],
       ]],
       ['id' => 'landing-cms', 'label' => 'Kelola beranda', 'icon' => 'house', 'can' => 'landing.manage', 'children' => [
@@ -260,8 +260,8 @@
       @can('logs.view') @include('dashboard.overview') @endcan
       @can('scan.run') @include('dashboard.inspect') @endcan
       @can('logs.view') @include('dashboard.logs') @endcan
-      @include('dashboard.docs')
-      @include('dashboard.model')
+      @can('api.manage') @include('dashboard.docs') @endcan
+      @can('model.view') @include('dashboard.model') @endcan
       @can('datasets.view') @include('dashboard.datasets') @endcan
       @can('landing.manage') @include('dashboard.landing') @endcan
       @can('sitescan.run') @include('dashboard.sitescan') @endcan

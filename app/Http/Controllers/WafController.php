@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ScanHistory;
 use App\Models\User;
 use App\Services\WafScanner;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -109,13 +110,14 @@ class WafController extends Controller
 
     // ── Telemetry ───────────────────────────────────────────────────
 
-    public function stats(): JsonResponse
+    public function stats(Request $request): JsonResponse
     {
-        $total = ScanHistory::count();
-        $blocked = ScanHistory::where('prediction', 1)->count();
+        $logs = fn () => ScanHistory::visibleTo($request->user());
+        $total = $logs()->count();
+        $blocked = $logs()->where('prediction', 1)->count();
         $since24h = now()->subDay();
 
-        $byType = ScanHistory::where('prediction', 1)
+        $byType = $logs()->where('prediction', 1)
             ->selectRaw('attack_type, COUNT(*) as total')
             ->groupBy('attack_type')
             ->orderByDesc('total')
@@ -126,12 +128,12 @@ class WafController extends Controller
             'blocked' => $blocked,
             'allowed' => $total - $blocked,
             'last_24h' => [
-                'total' => ScanHistory::where('created_at', '>=', $since24h)->count(),
-                'blocked' => ScanHistory::where('created_at', '>=', $since24h)->where('prediction', 1)->count(),
+                'total' => $logs()->where('created_at', '>=', $since24h)->count(),
+                'blocked' => $logs()->where('created_at', '>=', $since24h)->where('prediction', 1)->count(),
             ],
             'by_type' => $byType,
-            'daily' => $this->dailyCounts(7),
-            'recent' => ScanHistory::with(['user:id,name', 'apiClient:id,name'])->latest('id')->limit(8)->get()->map->toLogArray(),
+            'daily' => $this->dailyCounts($logs(), 7),
+            'recent' => $logs()->with(['user:id,name', 'apiClient:id,name'])->latest('id')->limit(8)->get()->map->toLogArray(),
         ]);
     }
 
@@ -163,7 +165,7 @@ class WafController extends Controller
     /**
      * Blocked / allowed per day for the last $days days (oldest first), zero-filled.
      */
-    private function dailyCounts(int $days): array
+    private function dailyCounts(Builder $logs, int $days): array
     {
         $start = now()->startOfDay()->subDays($days - 1);
         $buckets = [];
@@ -171,7 +173,7 @@ class WafController extends Controller
             $buckets[$start->copy()->addDays($i)->toDateString()] = ['blocked' => 0, 'allowed' => 0];
         }
 
-        ScanHistory::where('created_at', '>=', $start)
+        $logs->where('created_at', '>=', $start)
             ->get(['created_at', 'prediction'])
             ->each(function ($row) use (&$buckets) {
                 $day = $row->created_at->toDateString();

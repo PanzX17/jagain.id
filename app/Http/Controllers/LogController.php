@@ -73,7 +73,7 @@ class LogController extends Controller
         $type = (string) $request->query('type', '');
         $action = (string) $request->query('action', '');
 
-        return ScanHistory::query()
+        return ScanHistory::visibleTo($request->user())
             ->when($q !== '', fn (Builder $b) => $b->where(function (Builder $w) use ($q) {
                 $like = '%' . addcslashes($q, '%_\\') . '%';
                 $w->where('payload', 'like', $like)

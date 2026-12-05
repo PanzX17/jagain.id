@@ -60,7 +60,9 @@ Setiap hasil memiliki `engine`: `model` (Random Forest) atau `heuristic` (regex 
 
 ## 4. RBAC
 
-Didefinisikan di `config/waf.php` → `permissions`: `scan.run`, `logs.view`, `logs.export`, `logs.clear`, `datasets.view`, `datasets.manage`, `model.train`, `api.manage`, `users.view`, `users.manage`. Menu sidebar, tombol, rute, dan matriks di halaman "Pengguna & akses" semuanya membaca array ini. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
+Hanya dua peran: `admin` (semua fitur) dan `user` (Dashboard, Log forensik, Hubungkan website). Pendaftaran terbuka di `/register` selalu membuat `user`. Didefinisikan di `config/waf.php` → `permissions`; menu, tombol, rute, dan matriks "Pengguna & akses" membaca array ini.
+
+**Isolasi data (jangan dilonggarkan):** `user` hanya melihat website, API key, dan log miliknya (`ScanHistory::visibleTo`, `ApiClientController::authorizeOwner`), maksimal `WAF_MAX_SITES_PER_USER` (5) website. Akun yang dinonaktifkan ikut mematikan API key miliknya. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
 
 ## 5. Prinsip desain UI (jangan dilanggar)
 
@@ -77,11 +79,11 @@ Didefinisikan di `config/waf.php` → `permissions`: `scan.run`, `logs.view`, `l
 
 ```powershell
 composer install; npm install
-php artisan migrate --seed            # pertama kali; seeder membuat 4 akun demo (password123)
+php artisan migrate --seed            # pertama kali; seeder membuat 2 akun demo (password123)
 npm run build                         # atau `npm run dev` saat mengembangkan
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 5000
 php artisan serve --port 8000
-php artisan test                      # 26 test (dataset & folder training memakai storage/framework/testing)
+php artisan test                      # 71 test (dataset & folder training memakai storage/framework/testing)
 python backend/evaluate.py            # hitung ulang models/metrics.json
 ```
 

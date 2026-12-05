@@ -133,28 +133,11 @@ class DatabaseSeeder extends Seeder
                 'last_login_at' => now()->subMinutes(5),
             ],
             [
-                'name' => 'Sarah Oktaviani',
-                'email' => 'analyst@jagain.id',
+                'name' => 'Pengguna Demo',
+                'email' => 'user@jagain.id',
                 'password' => bcrypt('password123'),
-                'role' => 'analyst',
+                'role' => 'user',
                 'status' => 'active',
-                'last_login_at' => now()->subHours(2),
-            ],
-            [
-                'name' => 'Budi Pratama',
-                'email' => 'developer@jagain.id',
-                'password' => bcrypt('password123'),
-                'role' => 'developer',
-                'status' => 'active',
-                'last_login_at' => now()->subHours(6),
-            ],
-            [
-                'name' => 'Prof. Hendra',
-                'email' => 'auditor@jagain.id',
-                'password' => bcrypt('password123'),
-                'role' => 'auditor',
-                'status' => 'active',
-                'last_login_at' => now()->subDays(1),
             ],
         ];
 

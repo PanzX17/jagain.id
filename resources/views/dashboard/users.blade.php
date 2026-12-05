@@ -98,7 +98,7 @@
           <label for="new-role" class="field-label">Peran</label>
           <select id="new-role" name="role" class="input">
             @foreach ($roles as $key => $label)
-              <option value="{{ $key }}" @selected(old('role', 'analyst') === $key)>{{ $label }}</option>
+              <option value="{{ $key }}" @selected(old('role', 'user') === $key)>{{ $label }}</option>
             @endforeach
           </select>
           @if ($err->has('role'))<p class="field-error">{{ $err->first('role') }}</p>@endif

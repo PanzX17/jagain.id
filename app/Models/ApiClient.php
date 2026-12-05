@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 /**
@@ -49,7 +50,16 @@ class ApiClient extends Model
 
     public static function findActiveByKey(string $key): ?self
     {
-        return static::where('key_hash', static::hashKey($key))->where('enabled', true)->first();
+        // Key milik akun yang dinonaktifkan admin ikut ditolak.
+        return static::where('key_hash', static::hashKey($key))
+            ->where('enabled', true)
+            ->where(fn ($q) => $q->whereNull('created_by')->orWhereHas('creator', fn ($u) => $u->where('status', 'active')))
+            ->first();
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function toApiArray(): array

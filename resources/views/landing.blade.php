@@ -16,7 +16,7 @@
     ['icon' => 'chart-column', 'title' => 'Ringkasan trafik', 'desc' => 'Grafik 7 hari dan jenis serangan.'],
     ['icon' => 'key-round', 'title' => 'API key per website', 'desc' => 'Kunci per website, bisa dicabut.'],
     ['icon' => 'upload', 'title' => 'Manajemen dataset', 'desc' => 'Unggah dan pratinjau data latih.'],
-    ['icon' => 'users', 'title' => 'Akses berbasis peran', 'desc' => 'Admin, analis, developer, auditor.'],
+    ['icon' => 'users', 'title' => 'Akses berbasis peran', 'desc' => 'Admin mengelola sistem, pengguna memantau website sendiri.'],
   ];
   $nav = [
     ['id' => 'beranda', 'label' => 'Beranda', 'icon' => 'house'],

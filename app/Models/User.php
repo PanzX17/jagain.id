@@ -27,6 +27,11 @@ class User extends Authenticatable
         'last_login_at',
     ];
 
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *

@@ -74,15 +74,15 @@
         </div>
       @else
         <p class="rounded-md border border-slate-200 dark:border-slate-800 px-3.5 py-3 {{ $body }}">
-          Pembuatan API key dilakukan oleh peran Security Admin atau App Developer. Minta mereka membuatkan kunci untuk website Anda.
+          Akun Anda tidak memiliki izin mengelola API key. Hubungi administrator.
         </p>
       @endif
 
-      @unless ($apiKeyConfigured)
+      @if (!$apiKeyConfigured && Gate::allows('users.manage'))
         <p class="{{ $muted }}">
           Alternatif untuk satu website saja: isi <code class="{{ $code }}">WAF_API_KEY</code> di <code class="{{ $code }}">.env</code> server ini dan pakai nilai itu sebagai kunci.
         </p>
-      @endunless
+      @endif
 
       <p class="{{ $body }}">Sudah punya kunci? Lanjut ke <a href="#sites-guide" class="{{ $link }}">Panduan & middleware</a>.</p>
     </div>
@@ -130,6 +130,7 @@
           Website yang sudah online hanya bisa memanggil jagain.id lewat alamat publik HTTPS.
           URL server ini sekarang: <code class="{{ $code }}">{{ $base }}</code>
         </p>
+        @can('users.manage')
         @if ($isLocalUrl)
           <p class="flex gap-2.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/70 px-3.5 py-3 text-amber-900 dark:text-amber-200">
             <i data-lucide="circle-alert" class="size-4 mt-0.5 shrink-0" aria-hidden="true"></i>
@@ -180,6 +181,7 @@
             <p class="{{ $muted }}">Salinan <code class="{{ $code }}">jagain-id.service</code> dan <code class="{{ $code }}">nginx.conf</code> juga ada di folder <code class="{{ $code }}">deploy/</code> proyek.</p>
           </div>
         </div>
+        @endcan
       </div>
     </div>
 
@@ -339,7 +341,7 @@ JAGAIN_API_KEY=swaf_kunci_dari_halaman_kelola_website</pre>
       <ul class="mt-3 list-disc space-y-2 pl-5 {{ $body }}">
         <li><strong class="font-medium">Latensi.</strong> Setiap request dengan input bertambah waktu pemeriksaan ditambah jarak jaringan. Taruh jagain.id di region yang sama dengan website.</li>
         <li><strong class="font-medium">Fail-open.</strong> Contoh kode meneruskan request bila WAF mati, agar website tetap jalan. Untuk halaman sangat sensitif, ubah menjadi menolak (fail-closed).</li>
-        <li><strong class="font-medium">Salah blokir.</strong> Pada data uji, sebagian kecil request normal ikut diblokir (lihat <a href="#model" class="{{ $link }}">Evaluasi & metrik</a>). Uji dulu di staging, dan lewati endpoint yang memang menerima kode, misalnya editor artikel.</li>
+        <li><strong class="font-medium">Salah blokir.</strong> Pada data uji, sebagian kecil request normal ikut diblokir @can('model.view')(lihat <a href="#model" class="{{ $link }}">Evaluasi & metrik</a>)@endcan. Uji dulu di staging, dan lewati endpoint yang memang menerima kode, misalnya editor artikel.</li>
         <li><strong class="font-medium">Data pribadi.</strong> Input yang dikirim tersimpan di log. Kata sandi sudah dibuang oleh contoh kode; tambahkan field lain yang sensitif (nomor kartu, NIK) ke daftar pengecualian.</li>
         <li><strong class="font-medium">Batas request.</strong> {{ config('waf.api_rate_per_minute') }} request per menit per website (ubah lewat <code class="{{ $code }}">WAF_API_RATE</code>). Bila terlampaui, API membalas 429 dan contoh kode meneruskan request.</li>
         <li><strong class="font-medium">Bukan pengganti kode aman.</strong> WAF adalah lapisan tambahan. Prepared statement dan output encoding tetap wajib.</li>

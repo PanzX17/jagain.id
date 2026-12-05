@@ -93,10 +93,10 @@ class DatasetAndIntegrationTest extends TestCase
     {
         $id = $this->upload($this->user('admin'), "payload,label\nhello,0\n<script>,1\n")->json('data.id');
 
-        $this->actingAs($this->user('auditor'))->getJson("/app/datasets/$id/preview")
+        $this->actingAs(User::where('role', 'admin')->first())->getJson("/app/datasets/$id/preview")
             ->assertOk()->assertJsonPath('data.1.text', '<script>');
-        $this->actingAs($this->user('analyst'))->deleteJson("/app/datasets/$id")->assertForbidden();
-        $this->actingAs($this->user('developer'))->getJson('/app/datasets')->assertForbidden();
+        $this->actingAs($this->user('user'))->deleteJson("/app/datasets/$id")->assertForbidden();
+        $this->actingAs(User::where('role', 'user')->first())->getJson('/app/datasets')->assertForbidden();
     }
 
     public function test_model_ai_group_has_separate_evaluation_and_dataset_views(): void
@@ -114,9 +114,9 @@ class DatasetAndIntegrationTest extends TestCase
         $model = substr($model, 0, strpos($model, '</section>'));
         $this->assertStringNotContainsString('data-datasets', $model);
 
-        // Roles without datasets.view still see the evaluation, but not the dataset view or its menu item.
-        $this->actingAs($this->user('developer'))->get('/dashboard')
-            ->assertSee('data-view="model"', false)
+        // Plain users see neither the evaluation nor the dataset view.
+        $this->actingAs($this->user('user'))->get('/dashboard')
+            ->assertDontSee('data-view="model"', false)
             ->assertDontSee('data-nav="datasets"', false)
             ->assertDontSee('data-datasets', false);
     }
@@ -144,14 +144,14 @@ class DatasetAndIntegrationTest extends TestCase
         $this->actingAs($this->user('admin'))->postJson('/app/training')
             ->assertStatus(409)->assertJsonPath('message', 'Aktifkan minimal satu dataset untuk pelatihan.');
 
-        $this->upload($this->user('analyst'), "payload,label\nx,1\n")->assertForbidden();
+        $this->upload($this->user('user'), "payload,label\nx,1\n")->assertForbidden();
     }
 
     public function test_website_key_connects_and_logs_the_site_name(): void
     {
         Http::fake(['*/predict' => Http::response(['prediction' => 1, 'attack_type' => 'SQL Injection', 'confidence_score' => 99.0, 'inspection_time_ms' => 5])]);
 
-        $key = $this->actingAs($this->user('developer'))
+        $key = $this->actingAs($owner = $this->user('user'))
             ->postJson('/app/api-clients', ['name' => 'Toko Kampus', 'domain' => 'toko.test'])
             ->assertCreated()->json('api_key');
         $this->assertStringStartsWith('swaf_', $key);
@@ -166,7 +166,7 @@ class DatasetAndIntegrationTest extends TestCase
         $this->assertSame(2, $client->request_count);
         $this->assertNotNull($client->last_used_at);
 
-        $this->actingAs($this->user('analyst'))->getJson('/app/logs')->assertJsonPath('data.0.site', 'Toko Kampus');
+        $this->actingAs($owner)->getJson('/app/logs')->assertJsonPath('data.0.site', 'Toko Kampus');
     }
 
     public function test_disabled_or_unknown_key_is_rejected(): void
@@ -176,7 +176,7 @@ class DatasetAndIntegrationTest extends TestCase
 
         $this->getJson('/api/v1/ping', ['X-API-Key' => $key])->assertUnauthorized();
         $this->getJson('/api/v1/ping', ['X-API-Key' => 'swaf_wrong'])->assertUnauthorized();
-        $this->actingAs($this->user('auditor'))->postJson('/app/api-clients', ['name' => 'x'])->assertForbidden();
+        $this->actingAs(tap($this->user('user'))->update(['status' => 'inactive']))->postJson('/app/api-clients', ['name' => 'x'])->assertForbidden();
     }
 
     public function test_once_a_website_is_registered_requests_without_key_are_rejected(): void

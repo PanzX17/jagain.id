@@ -29,7 +29,7 @@
 
     <div class="au-card" id="au-card">
       <h1 class="au-title au-i" style="--i:0">Masuk</h1>
-      <p class="au-lead au-i" style="--i:1">Gunakan akun yang diberikan oleh administrator.</p>
+      <p class="au-lead au-i" style="--i:1">Masuk untuk memantau website Anda.</p>
 
       @if (session('info'))
         <div role="status" class="au-alert au-info au-i" style="--i:2; margin-top:18px">{{ session('info') }}</div>
@@ -71,6 +71,8 @@
           <span>Masuk</span>
         </button>
       </form>
+
+      <p class="au-lead au-i" style="--i:6; margin-top:18px">Belum punya akun? <a href="{{ route('register') }}" style="color:var(--mint); font-weight:600">Daftar</a></p>
     </div>
 
     @if ($demoAccounts->isNotEmpty())

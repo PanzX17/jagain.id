@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,6 +32,20 @@ class ScanHistory extends Model
             'prediction' => 'integer',
             'confidence' => 'float',
         ];
+    }
+
+    /**
+     * Admin melihat semua log; Pengguna hanya log dari website miliknya.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $w) => $w
+            ->where('user_id', $user->id)
+            ->orWhereIn('api_client_id', ApiClient::where('created_by', $user->id)->select('id')));
     }
 
     public function user(): BelongsTo

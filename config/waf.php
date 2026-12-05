@@ -36,23 +36,28 @@ return [
     */
     'roles' => [
         'admin' => 'Security Admin',
-        'analyst' => 'SOC Analyst',
-        'developer' => 'App Developer',
-        'auditor' => 'Compliance Auditor',
+        'user' => 'Pengguna',
     ],
 
+    // Batas website (API key) per akun Pengguna; pendaftaran terbuka untuk umum.
+    'max_sites_per_user' => (int) env('WAF_MAX_SITES_PER_USER', 5),
+
     'permissions' => [
+        'model.view' => [
+            'label' => 'Melihat evaluasi & metrik model',
+            'roles' => ['admin'],
+        ],
         'scan.run' => [
             'label' => 'Menjalankan inspeksi payload & HTTP request',
-            'roles' => ['admin', 'analyst', 'developer'],
+            'roles' => ['admin'],
         ],
         'logs.view' => [
             'label' => 'Melihat ringkasan & log forensik',
-            'roles' => ['admin', 'analyst', 'developer', 'auditor'],
+            'roles' => ['admin', 'user'],
         ],
         'logs.export' => [
             'label' => 'Mengekspor log ke CSV',
-            'roles' => ['admin', 'analyst', 'auditor'],
+            'roles' => ['admin'],
         ],
         'logs.clear' => [
             'label' => 'Menghapus seluruh log',
@@ -60,7 +65,7 @@ return [
         ],
         'datasets.view' => [
             'label' => 'Melihat & mengunduh dataset pelatihan',
-            'roles' => ['admin', 'analyst', 'auditor'],
+            'roles' => ['admin'],
         ],
         'datasets.manage' => [
             'label' => 'Menambah, mengubah, dan menghapus dataset',
@@ -72,11 +77,11 @@ return [
         ],
         'api.manage' => [
             'label' => 'Mengelola website terhubung & API key',
-            'roles' => ['admin', 'developer'],
+            'roles' => ['admin', 'user'],
         ],
         'users.view' => [
             'label' => 'Melihat daftar pengguna',
-            'roles' => ['admin', 'auditor'],
+            'roles' => ['admin'],
         ],
         'users.manage' => [
             'label' => 'Menambah pengguna, mengubah peran & status',

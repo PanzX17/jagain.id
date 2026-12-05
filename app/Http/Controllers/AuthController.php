@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 use App\Models\User;
 
 class AuthController extends Controller
@@ -54,6 +55,35 @@ class AuthController extends Controller
         return back()->withErrors([
             'email' => 'Email atau kata sandi yang Anda masukkan tidak valid.',
         ])->onlyInput('email');
+    }
+
+    public function showRegisterForm()
+    {
+        return view('auth.register');
+    }
+
+    /**
+     * Pendaftaran terbuka. Peran selalu 'user' dan tidak pernah dibaca dari request.
+     */
+    public function register(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:150', 'unique:users,email'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ], [
+            'email.unique' => 'Email ini sudah terdaftar. Silakan masuk.',
+            'email.lowercase' => 'Tulis email dengan huruf kecil.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak sama.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+        ]);
+
+        $user = User::create($data + ['role' => 'user', 'status' => 'active', 'last_login_at' => now()]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard');
     }
 
     /**

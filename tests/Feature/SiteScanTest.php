@@ -48,7 +48,7 @@ class SiteScanTest extends TestCase
     public function test_only_admin_can_use_every_route(): void
     {
         $scan = SiteScan::create(['domain' => 'x', 'target_url' => 'https://x/', 'scopes' => ['headers'], 'consented_at' => now()]);
-        foreach (['analyst', 'developer', 'auditor'] as $role) {
+        foreach (['user'] as $role) {
             $this->actingAs($this->user($role));
             $this->getJson('/app/sitescans')->assertForbidden();
             $this->postJson('/app/sitescans', $this->payload())->assertForbidden();

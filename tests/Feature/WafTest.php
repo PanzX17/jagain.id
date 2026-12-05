@@ -41,16 +41,16 @@ class WafTest extends TestCase
 
     public function test_inactive_user_cannot_log_in(): void
     {
-        $this->user('analyst', 'inactive');
+        $this->user('user', 'inactive');
 
-        $this->post('/login', ['email' => 'analyst@test.local', 'password' => 'password123'])
+        $this->post('/login', ['email' => 'user@test.local', 'password' => 'password123'])
             ->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
     public function test_dashboard_renders_only_permitted_sections(): void
     {
-        $this->actingAs($this->user('auditor'))
+        $this->actingAs($this->user('user'))
             ->get('/dashboard')
             ->assertOk()
             ->assertSee('data-nav="logs"', false)
@@ -82,7 +82,7 @@ class WafTest extends TestCase
     {
         Http::fake(['*' => Http::response(null, 503)]);
 
-        $this->actingAs($this->user('analyst'))
+        $this->actingAs($this->user('admin'))
             ->postJson('/app/scan', ['payload' => '<script>alert(1)</script>'])
             ->assertOk()
             ->assertJson(['engine' => 'heuristic', 'action' => 'BLOCKED', 'attack_type' => 'Cross-Site Scripting (XSS)']);
@@ -90,12 +90,12 @@ class WafTest extends TestCase
 
     public function test_inspect_requires_some_input(): void
     {
-        $this->actingAs($this->user('developer'))->postJson('/app/inspect', [])->assertStatus(422);
+        $this->actingAs($this->user('admin'))->postJson('/app/inspect', [])->assertStatus(422);
     }
 
-    public function test_auditor_cannot_scan_or_clear_logs(): void
+    public function test_user_cannot_scan_or_clear_logs(): void
     {
-        $auditor = $this->user('auditor');
+        $auditor = $this->user('user');
         ScanHistory::create(['payload' => 'x', 'attack_type' => 'Normal Traffic', 'prediction' => 0, 'confidence' => 90, 'action' => 'ALLOWED']);
 
         $this->actingAs($auditor)->postJson('/app/scan', ['payload' => 'x'])->assertForbidden();
@@ -115,7 +115,7 @@ class WafTest extends TestCase
     {
         ScanHistory::create(['payload' => '=HYPERLINK("http://evil")', 'attack_type' => 'SQL Injection', 'prediction' => 1, 'confidence' => 99, 'action' => 'BLOCKED']);
         ScanHistory::create(['payload' => 'sepatu', 'attack_type' => 'Normal Traffic', 'prediction' => 0, 'confidence' => 99, 'action' => 'ALLOWED']);
-        $analyst = $this->user('analyst');
+        $analyst = $this->user('admin');
 
         $this->actingAs($analyst)->getJson('/app/logs?action=BLOCKED')
             ->assertOk()->assertJsonPath('meta.total', 1);
@@ -127,15 +127,15 @@ class WafTest extends TestCase
     public function test_admin_cannot_demote_self_but_can_manage_others(): void
     {
         $admin = $this->user('admin');
-        $other = $this->user('analyst');
+        $other = $this->user('user');
 
-        $this->actingAs($admin)->patch("/app/users/{$admin->id}", ['role' => 'auditor', 'status' => 'active']);
+        $this->actingAs($admin)->patch("/app/users/{$admin->id}", ['role' => 'user', 'status' => 'active']);
         $this->assertSame('admin', $admin->fresh()->role);
 
-        $this->actingAs($admin)->patch("/app/users/{$other->id}", ['role' => 'developer', 'status' => 'inactive']);
-        $this->assertSame(['developer', 'inactive'], [$other->fresh()->role, $other->fresh()->status]);
+        $this->actingAs($admin)->patch("/app/users/{$other->id}", ['role' => 'user', 'status' => 'inactive']);
+        $this->assertSame(['user', 'inactive'], [$other->fresh()->role, $other->fresh()->status]);
 
-        $this->actingAs($this->user('auditor'))->patch("/app/users/{$other->id}", ['role' => 'admin', 'status' => 'active'])->assertForbidden();
+        $this->actingAs($other->fresh())->patch("/app/users/{$other->id}", ['role' => 'admin', 'status' => 'active'])->assertForbidden();
     }
 
     public function test_public_api_requires_key_when_configured(): void
@@ -149,7 +149,7 @@ class WafTest extends TestCase
         $this->assertDatabaseHas('scan_histories', ['source' => 'api']);
     }
 
-    public function test_admin_can_manage_landing_content_and_auditor_cannot(): void
+    public function test_admin_can_manage_landing_content_and_user_cannot(): void
     {
         $tmpPath = storage_path('framework/testing/landing-cms-test.json');
         @unlink($tmpPath);
@@ -157,7 +157,7 @@ class WafTest extends TestCase
 
         try {
             $admin = $this->user('admin');
-            $auditor = $this->user('auditor');
+            $auditor = $this->user('user');
 
             // Auditor cannot access landing CMS endpoints
             $this->actingAs($auditor)->getJson('/app/landing')->assertForbidden();
