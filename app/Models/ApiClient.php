@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
  */
 class ApiClient extends Model
 {
-    protected $fillable = ['name', 'domain', 'key_prefix', 'key_hash', 'enabled', 'last_used_at', 'request_count', 'created_by'];
+    protected $fillable = ['name', 'domain', 'key_prefix', 'key_hash', 'enabled', 'plan_locked', 'last_used_at', 'request_count', 'created_by'];
 
     protected $hidden = ['key_hash'];
 
@@ -20,6 +20,7 @@ class ApiClient extends Model
     {
         return [
             'enabled' => 'boolean',
+            'plan_locked' => 'boolean',
             'last_used_at' => 'datetime',
             'request_count' => 'integer',
         ];
@@ -57,6 +58,39 @@ class ApiClient extends Model
             ->first();
     }
 
+    /**
+     * Terapkan batas website paket SEKARANG juga (dipanggil saat paket diganti): yang melebihi batas dimatikan
+     * (key-nya langsung ditolak API) dan ditandai plan_locked; saat paket naik, yang terkunci dihidupkan lagi.
+     *
+     * @return array{disabled:int,restored:int}
+     */
+    public static function enforcePlan(User $user): array
+    {
+        if ($user->isAdmin()) {
+            return ['disabled' => 0, 'restored' => 0];
+        }
+        $limit = $user->planInfo()['sites'];
+        $disabled = 0;
+        $restored = 0;
+        $clients = static::where('created_by', $user->id)->orderBy('id')->get();
+        $slots = $limit;
+        foreach ($clients as $c) {
+            $wanted = $c->enabled || $c->plan_locked; // yang dimatikan manual tetap mati
+            if ($wanted && $slots > 0) {
+                $slots--;
+                if (!$c->enabled) {
+                    $c->forceFill(['enabled' => true, 'plan_locked' => false])->save();
+                    $restored++;
+                }
+            } elseif ($c->enabled) {
+                $c->forceFill(['enabled' => false, 'plan_locked' => true])->save();
+                $disabled++;
+            }
+        }
+
+        return ['disabled' => $disabled, 'restored' => $restored];
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -70,6 +104,7 @@ class ApiClient extends Model
             'domain' => $this->domain,
             'key_prefix' => $this->key_prefix,
             'enabled' => $this->enabled,
+            'plan_locked' => $this->plan_locked,
             'last_used_at' => $this->last_used_at?->toIso8601String(),
             'request_count' => $this->request_count,
             'created_at' => $this->created_at?->toIso8601String(),

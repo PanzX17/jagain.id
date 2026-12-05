@@ -49,6 +49,10 @@
   $first = $sections[0]['items'][0];
   $defaultView = $first['children'][0]['id'] ?? $first['id'];
 
+  // Label di samping profil: paket langganan untuk Pengguna, "Admin" untuk admin.
+  $planBadge = $user->isAdmin() ? 'Admin' : $user->planInfo()['label'];
+  $planKey = $user->isAdmin() ? 'admin' : ($user->plan ?: 'free');
+
   $initials = collect(preg_split('/\s+/', trim($user->name)))->filter()->take(2)
     ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
 
@@ -211,13 +215,16 @@
         </button>
 
         <div class="relative">
-          <button type="button" id="account-toggle" class="sb-profile" aria-expanded="false" aria-controls="account-popover" data-tip="{{ $user->name }}">
+          <button type="button" id="account-toggle" class="sb-profile" aria-expanded="false" aria-controls="account-popover" data-tip="{{ $user->name }} · {{ $user->isAdmin() ? 'Admin' : 'Paket ' . $planBadge }}">
             <span class="sb-avatar" aria-hidden="true">
               {{ $initials }}
               <span data-health-dot class="sb-online bg-slate-400"></span>
             </span>
             <span class="sb-hide min-w-0 flex-1 text-left">
-              <span class="block truncate text-sm font-medium text-white">{{ $user->name }}</span>
+              <span class="flex min-w-0 items-center gap-1.5">
+                <span class="truncate text-sm font-medium text-white">{{ $user->name }}</span>
+                <span class="sb-plan" data-plan="{{ $planKey }}" id="sb-plan-badge">{{ $planBadge }}</span>
+              </span>
               <span class="block truncate text-[13px] text-white/90">{{ $user->email }}</span>
             </span>
             <span class="sr-only">Menu akun</span>
@@ -230,7 +237,7 @@
               <p class="mt-1.5"><span class="badge badge-neutral">{{ $roleLabel }}</span></p>
             </div>
             @unless ($user->isAdmin())
-              <a href="{{ route('plans') }}" class="popover-item">Paket {{ $user->planInfo()['label'] }} (simulasi)</a>
+              <a href="{{ route('plans') }}" class="popover-item">Paket {{ $user->planInfo()['label'] }} · ganti paket (simulasi)</a>
             @endunless
             <div class="border-t border-slate-200 dark:border-slate-800 pt-1.5 space-y-0.5">
               <button type="button" id="health-indicator" class="popover-item" title="Klik untuk memeriksa ulang">

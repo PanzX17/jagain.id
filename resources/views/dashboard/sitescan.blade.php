@@ -45,7 +45,7 @@
         <div class="mt-1 grid gap-2 sm:grid-cols-2">
           @foreach ($keys as $key)
             <label class="flex items-start gap-2 text-sm">
-              <input type="checkbox" name="scopes" value="{{ $key }}" @checked(in_array($key, ['headers', 'tls', 'nuclei', 'cookies', 'cors', 'clickjacking', 'error_verbose', 'csrf', 'dns_email'], true)) class="mt-0.5 size-4 rounded border-slate-300 dark:border-slate-600 accent-blue-700 dark:accent-blue-500">
+              <input type="checkbox" name="scopes" value="{{ $key }}" @checked(in_array($key, ['headers', 'tls', 'nuclei', 'cookies', 'cors', 'clickjacking', 'error_verbose', 'csrf', 'dns_email', 'http_methods', 'page_content'], true)) class="mt-0.5 size-4 rounded border-slate-300 dark:border-slate-600 accent-blue-700 dark:accent-blue-500">
               <span>{{ \App\Models\SiteScan::SCOPES[$key] }}@if ($key === 'ports') <span class="text-slate-600 dark:text-slate-400">(opsional, nmap -sV --top-ports 100 -T3)</span>@endif @if ($key === 'login_enum') <span class="text-slate-600 dark:text-slate-400">(maks 2 percobaan login, jeda 3 detik)</span>@endif</span>
             </label>
           @endforeach
@@ -80,7 +80,10 @@
   <div class="grid gap-6 xl:grid-cols-[22rem_1fr]">
     <div class="card">
       <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-        <h3 class="text-base">Riwayat pemindaian</h3>
+        <div>
+          <h3 class="text-base">Riwayat pemindaian</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400">Tersimpan di akun Anda. Memindai domain yang sama lagi memperbarui barisnya.</p>
+        </div>
         <button type="button" id="ss-refresh" class="btn btn-secondary btn-sm" aria-label="Muat ulang daftar"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
       </div>
       <ul id="ss-list" class="divide-y divide-slate-200 dark:divide-slate-700" aria-label="Daftar pemindaian"></ul>

@@ -1,0 +1,31 @@
+Saya ingin menghubungkan website saya ke jagain.id (WAF berbasis machine learning) supaya setiap request pengunjung diperiksa dan serangan (SQL Injection, XSS, Path Traversal) terpantau realtime di dashboard jagain.id. Tolong pasang middleware/filter di proyek ini. Deteksi dulu bahasa dan framework proyek saya (Laravel, Express, Flask, Django, WordPress/PHP, Next.js, dll.) lalu sesuaikan caranya.
+
+DATA KONEKSI
+- URL jagain.id: __JAGAIN_URL__  -> simpan di environment variable JAGAIN_URL
+- API key: kunci saya (diawali swaf_) -> simpan di environment variable JAGAIN_API_KEY. Jangan menulis kunci di kode dan jangan memakainya di JavaScript browser.
+
+API
+1) Tes koneksi: GET {JAGAIN_URL}/api/v1/ping dengan header X-API-Key. Respons "status":"ok" berarti terhubung.
+2) Periksa request: POST {JAGAIN_URL}/api/v1/inspect-traffic
+   Header: X-API-Key: <kunci>, Content-Type: application/json, Accept: application/json
+   Body JSON:
+   - url          : URL lengkap halaman yang diminta, tanpa query string
+   - method       : GET/POST/dst.
+   - query_params : query string mentah (tanpa tanda ?)
+   - body         : isi form/body request sebagai string JSON, TANPA field sensitif
+   - ip_address   : IP pengunjung asli
+   Respons JSON berisi "action" ("BLOCKED" atau "ALLOWED"), "log_id", "attack_type", "risk_level".
+
+ATURAN YANG HARUS DIIKUTI
+1. Jalankan middleware SEBELUM route/controller aplikasi, untuk semua method.
+2. Lewati request yang tidak punya query dan tidak punya body (tidak perlu memanggil jagain.id).
+3. Buang field sensitif dari body sebelum dikirim: password, password_confirmation, current_password, token CSRF, nomor kartu, NIK.
+4. Pakai timeout 2 detik. Bila jagain.id tidak terjangkau, error, atau membalas selain HTTP 200: LANJUTKAN request seperti biasa (fail-open) dan catat error di log aplikasi.
+5. Bila action == "BLOCKED": hentikan request dan balas HTTP 403 dengan teks "Permintaan diblokir. Kode insiden: #<log_id>".
+6. Ambil ip_address dari IP pengunjung asli (perhatikan reverse proxy / header X-Forwarded-For yang dipercaya).
+7. Jangan memanggil jagain.id dari kode yang berjalan di browser, hanya dari server.
+8. Jangan mengubah logika aplikasi lain dan jangan menambah dependensi yang tidak perlu.
+
+SETELAH SELESAI
+- Sebutkan file mana yang diubah/ditambah dan variabel .env apa yang harus saya isi.
+- Beri perintah uji: curl -i "https://DOMAIN-SAYA/?q=1%27%20OR%20%271%27%3D%271" (hasilnya harus HTTP 403), lalu jelaskan cara melihat kejadiannya di menu Log forensik jagain.id.

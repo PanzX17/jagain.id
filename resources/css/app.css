@@ -414,6 +414,14 @@ html[data-sidebar='collapsed'] .sb-item[data-alert] .sb-icon::after { opacity: 1
     width: 36px; height: 36px; border-radius: 9999px;
     background: var(--mint); color: var(--green); font-size: 13px; font-weight: 600;
 }
+.sb-plan {
+    flex-shrink: 0; padding: 1px 8px; border-radius: 9999px;
+    font-size: 11px; font-weight: 600; line-height: 1.5; letter-spacing: .02em;
+    color: var(--green); background: var(--mint);
+}
+.sb-plan[data-plan='free'] { color: #fff; background: rgb(255 255 255 / 0.18); }
+.sb-plan[data-plan='business'] { background: #fff; }
+.sb-plan[data-plan='admin'] { color: #fff; background: var(--green2); }
 .sb-online { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 9999px; box-shadow: 0 0 0 2px #3a4a3c; }
 
 /* collapsed state */

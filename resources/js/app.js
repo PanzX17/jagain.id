@@ -615,7 +615,7 @@ function initDashboard(root, introReady = Promise.resolve()) {
     }
 
     onEnter.overview = () => { if (statsDirty) loadStats(); };
-    setInterval(() => { if (current === 'overview' && !document.hidden) loadStats(); }, 10000);
+    setInterval(() => { if (current === 'overview' && !document.hidden) loadStats(); }, 5000);
   }
 
   // ── Inspect ──
@@ -814,6 +814,13 @@ function initDashboard(root, introReady = Promise.resolve()) {
     });
 
     onEnter.logs = () => { if (logsDirty) loadLogs(); };
+    // Pantau realtime: halaman 1 dimuat ulang tiap 5 detik. Tidak dimuat ulang saat pengguna sedang membaca payload
+    // yang dibuka atau berada di halaman lain, supaya tampilan tidak melompat.
+    setInterval(() => {
+      if (current !== 'logs' || document.hidden || state.page !== 1) return;
+      if ($('#logs-body .payload-toggle[aria-expanded="true"]')) return;
+      loadLogs();
+    }, 5000);
   }
 
   // ── Generic tabs: [data-tabs] > [data-tab] buttons + [data-tab-panel] panels (nested groups allowed) ──
@@ -1173,9 +1180,24 @@ function initApiClients(routes, onEnter, getCurrent) {
   const itemUrl = id => routes.clientItem.replace('{id}', id);
   let items = [];
 
+  // Kuota mengikuti paket aktif; diperbarui tiap load() (juga lewat polling 15 detik).
+  function renderQuota(meta) {
+    const box = $('#client-quota');
+    if (!box || !meta) return;
+    if (meta.limit == null) { box.hidden = true; return; }
+    const full = meta.used >= meta.limit;
+    box.hidden = false;
+    box.innerHTML = `<span>Paket <strong class="font-semibold">${esc(meta.plan)}</strong>: <strong class="font-semibold tabular-nums">${meta.used} dari ${meta.limit}</strong> website terdaftar (${meta.active} aktif).</span>`
+      + (full ? ' <a href="/plans" class="font-medium text-blue-700 dark:text-blue-400 hover:underline">Batas penuh, naikkan paket</a>' : '');
+    const submit = $('#client-form button[type="submit"]');
+    if (submit) submit.disabled = full;
+  }
+
   async function load() {
     try {
-      items = (await api(routes.clients)).data;
+      const res = await api(routes.clients);
+      items = res.data;
+      renderQuota(res.meta);
       $('#clients-body').innerHTML = items.length ? items.map(c => `
         <tr>
           <td>
@@ -1183,7 +1205,7 @@ function initApiClients(routes, onEnter, getCurrent) {
             ${c.domain ? `<p class="text-slate-600 dark:text-slate-400">${esc(c.domain)}</p>` : ''}
           </td>
           <td class="font-mono text-[13px] text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(c.key_prefix)}…</td>
-          <td>${c.enabled ? '<span class="badge badge-allowed">Aktif</span>' : '<span class="badge badge-neutral">Nonaktif</span>'}</td>
+          <td>${c.enabled ? '<span class="badge badge-allowed">Aktif</span>' : '<span class="badge badge-neutral">' + (c.plan_locked ? 'Nonaktif (melebihi paket)' : 'Nonaktif') + '</span>'}</td>
           <td class="whitespace-nowrap text-slate-700 dark:text-slate-300">${esc(relTime(c.last_used_at))}</td>
           <td class="text-right tabular-nums text-slate-900 dark:text-slate-100">${nf.format(c.request_count)}</td>
           <td class="whitespace-nowrap text-right">

@@ -16,7 +16,7 @@ class PassiveChecks
 {
     public const REDIRECT_PARAMS = ['next', 'redirect', 'redirect_uri', 'redirect_url', 'return', 'return_url', 'returnto', 'url', 'continue', 'goto', 'dest', 'destination'];
     public const OPEN_REDIRECT_MARKER = 'https://example-safe-check.invalid';
-    public const EXPOSED_PATHS = ['/.env', '/.git/HEAD', '/.well-known/security.txt', '/wp-config.php.bak', '/backup.zip', '/.DS_Store'];
+    public const EXPOSED_PATHS = ['/.env', '/.git/HEAD', '/.well-known/security.txt', '/wp-config.php.bak', '/backup.zip', '/.DS_Store', '/phpinfo.php', '/server-status', '/storage/logs/laravel.log'];
 
     /** @var null|callable(): void hanya untuk tes: pengganti sleep */
     public static $sleeper = null;
@@ -393,6 +393,12 @@ class PassiveChecks
                 [$sev, $why] = ['critical', 'Arsip backup dapat diunduh publik.'];
             } elseif ($path === '/.DS_Store' && str_contains($head, 'Bud1')) {
                 [$sev, $why] = ['medium', 'File .DS_Store membuka daftar nama file di direktori.'];
+            } elseif ($path === '/phpinfo.php' && preg_match('/PHP Version|phpinfo\(\)/i', $head)) {
+                [$sev, $why] = ['high', 'Halaman phpinfo() terbuka: membuka versi PHP, modul, path server, dan konfigurasi.'];
+            } elseif ($path === '/server-status' && preg_match('/Apache Server Status|Server Version:/i', $head)) {
+                [$sev, $why] = ['medium', 'Halaman status Apache terbuka untuk publik: membuka klien dan URL yang sedang diproses.'];
+            } elseif ($path === '/storage/logs/laravel.log' && preg_match('/\.(ERROR|WARNING|INFO|DEBUG): |\[stacktrace\]/', $head)) {
+                [$sev, $why] = ['high', 'Log aplikasi Laravel dapat dibaca publik (isi tidak disimpan): sering memuat stack trace, path, dan data pengguna.'];
             } elseif ($path === '/.well-known/security.txt' && preg_match('/^contact:/mi', $head)) {
                 $this->add('info', 'exposed.security-txt', 'security.txt tersedia', 'Praktik yang baik: kontak pelaporan kerentanan dipublikasikan.', 'exposed_files');
                 continue;
@@ -404,6 +410,86 @@ class PassiveChecks
         }
         if ($leaks === 0) {
             $this->add('info', 'exposed.none', count(self::EXPOSED_PATHS) . ' path umum diperiksa, tidak ada kebocoran', 'Respons 404 atau konten tidak sesuai berkas sensitif.', 'exposed_files');
+        }
+    }
+
+    // ── 12. Metode HTTP (pasif: satu OPTIONS, hanya membaca header Allow) ───
+
+    public function httpMethods(array $t): void
+    {
+        $res = ($this->fetch)($t, '/', ['method' => 'OPTIONS']);
+        $allow = strtoupper($res->header('Allow') . ',' . $res->header('Access-Control-Allow-Methods'));
+        $risky = array_values(array_filter(['TRACE', 'TRACK', 'PUT', 'DELETE', 'CONNECT'], fn ($m) => (bool) preg_match('/(^|[\s,])' . $m . '([\s,]|$)/', $allow)));
+        if ($risky) {
+            $this->add(in_array('TRACE', $risky, true) || in_array('TRACK', $risky, true) ? 'medium' : 'low', 'http.methods', 'Server mengiklankan metode HTTP berisiko', 'Header Allow menyebut: ' . implode(', ', $risky) . '. Hanya header yang dibaca; metode tersebut tidak dicoba.', 'http_methods');
+        }
+    }
+
+    // ── 13. Isi halaman utama (tanpa request tambahan) ──────────────────────
+
+    public function pageContent(array $t): void
+    {
+        [$res, $cur] = ($this->base)($t);
+        if ($res === null) {
+            return;
+        }
+        $https = $cur['scheme'] === 'https';
+        $csp = $res->header('Content-Security-Policy');
+        if ($csp !== '') {
+            $weak = [];
+            if (preg_match("/script-src[^;]*'unsafe-inline'/i", $csp) || (!preg_match('/script-src/i', $csp) && preg_match("/default-src[^;]*'unsafe-inline'/i", $csp))) {
+                $weak[] = "'unsafe-inline' pada skrip";
+            }
+            if (preg_match("/(script-src|default-src)[^;]*'unsafe-eval'/i", $csp)) {
+                $weak[] = "'unsafe-eval'";
+            }
+            if (preg_match('/(script-src|default-src)[^;]*(\s\*(\s|;|$)|\shttps?:(\s|;|$))/i', $csp)) {
+                $weak[] = 'sumber skrip wildcard (*, http:, https:)';
+            }
+            if ($weak) {
+                $this->add('low', 'csp.weak', 'Content-Security-Policy ada tetapi lemah', 'Terdeteksi: ' . implode(', ', $weak) . '.', 'page_content');
+            }
+        }
+        $dom = self::dom($res->body());
+        if (!$dom) {
+            return;
+        }
+        $host = $t['host'];
+        $mixed = [];
+        $noSri = [];
+        foreach ($dom->getElementsByTagName('script') as $n) {
+            $src = trim($n->getAttribute('src'));
+            if ($src === '') {
+                continue;
+            }
+            if ($https && stripos($src, 'http://') === 0) {
+                $mixed[] = $src;
+            }
+            $h = parse_url(str_starts_with($src, '//') ? "https:{$src}" : $src, PHP_URL_HOST);
+            if ($h && strcasecmp($h, $host) !== 0 && $n->getAttribute('integrity') === '') {
+                $noSri[] = $h;
+            }
+        }
+        foreach ($dom->getElementsByTagName('link') as $n) {
+            $href = trim($n->getAttribute('href'));
+            if ($https && stripos($href, 'http://') === 0) {
+                $mixed[] = $href;
+            }
+            $h = parse_url(str_starts_with($href, '//') ? "https:{$href}" : $href, PHP_URL_HOST);
+            if ($h && strcasecmp($h, $host) !== 0 && strtolower($n->getAttribute('rel')) === 'stylesheet' && $n->getAttribute('integrity') === '') {
+                $noSri[] = $h;
+            }
+        }
+        foreach ($dom->getElementsByTagName('form') as $n) {
+            if ($https && stripos(trim($n->getAttribute('action')), 'http://') === 0) {
+                $mixed[] = 'form action ' . trim($n->getAttribute('action'));
+            }
+        }
+        if ($mixed) {
+            $this->add('medium', 'content.mixed', 'Mixed content: halaman HTTPS memuat sumber lewat HTTP', 'Contoh: ' . implode('; ', array_slice(array_map(fn ($u) => mb_substr($u, 0, 120), array_unique($mixed)), 0, 3)), 'page_content');
+        }
+        if ($noSri) {
+            $this->add('low', 'content.sri', 'Skrip/CSS dari domain lain tanpa Subresource Integrity', 'Tanpa atribut integrity dari: ' . implode(', ', array_slice(array_unique($noSri), 0, 5)), 'page_content');
         }
     }
 

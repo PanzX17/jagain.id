@@ -33,6 +33,7 @@
       </p>
 
       @if ($canManageClients)
+        <p id="client-quota" class="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 {{ $body }}" aria-live="polite" hidden></p>
         <form id="client-form" class="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end" novalidate>
           <div>
             <label for="client-name" class="field-label">Nama website</label>
@@ -119,10 +120,30 @@
   </div>
 
   <div class="space-y-6">
-    {{-- Step 1 --}}
+    {{-- Step 1: buat API key --}}
     <div class="card">
       <div class="card-header justify-start">
         <span class="{{ $stepNum }}">1</span>
+        <h3 class="card-title">Buat API key untuk website Anda</h3>
+      </div>
+      <div class="card-body space-y-3 text-sm">
+        <p class="{{ $body }}">API key adalah "kartu masuk" website Anda ke jagain.id. Setiap website punya kunci sendiri, sehingga serangan di log jelas berasal dari website yang mana.</p>
+        <ol class="list-decimal space-y-2 pl-5 {{ $body }}">
+          <li>Buka <a href="#sites-keys" class="{{ $link }}">Kelola website & API key</a> (menu Hubungkan website di sidebar).</li>
+          <li>Isi <strong class="font-medium">Nama website</strong> (bebas, misalnya <em>Toko Kampus</em>) dan <strong class="font-medium">Domain</strong> (opsional, misalnya <code class="{{ $code }}">toko.contoh.com</code>).</li>
+          <li>Klik <strong class="font-medium">Buat API key</strong>. Kunci berawalan <code class="{{ $code }}">swaf_</code> muncul di kotak hijau. <strong class="font-medium">Salin saat itu juga</strong>: kunci hanya ditampilkan sekali dan yang tersimpan di server hanya hash-nya. Bila hilang, hapus website itu dan buat kunci baru.</li>
+          <li>Perhatikan kuota di atas formulir. Jumlah website mengikuti paket langganan Anda (Free {{ config('waf.plans.free.sites') }}, Pro {{ config('waf.plans.pro.sites') }}, Business {{ config('waf.plans.business.sites') }}) dan berlaku langsung begitu paket diganti.</li>
+          <li>Tes kunci dari komputer mana pun: <code class="{{ $code }}">curl {{ $base }}/api/v1/ping -H "X-API-Key: swaf_kunci_anda"</code>. Balasan <code class="{{ $code }}">"status": "ok"</code> berarti kunci benar dan akun aktif.</li>
+        </ol>
+        <p class="{{ $muted }}">Kunci bisa dinonaktifkan kapan saja di halaman yang sama. Request yang membawa kunci nonaktif langsung ditolak (HTTP 401).</p>
+      </div>
+    </div>
+
+    {{-- Step 2 (hanya admin yang punya isi) --}}
+    @can('users.manage')
+    <div class="card">
+      <div class="card-header justify-start">
+        <span class="{{ $stepNum }}">2</span>
         <h3 class="card-title">Online-kan jagain.id</h3>
       </div>
       <div class="card-body space-y-4 text-sm">
@@ -184,11 +205,12 @@
         @endcan
       </div>
     </div>
+    @endcan
 
-    {{-- Step 2 --}}
+    {{-- Step 3 --}}
     <div class="card">
       <div class="card-header justify-start">
-        <span class="{{ $stepNum }}">2</span>
+        <span class="{{ $stepNum }}">{{ Gate::allows('users.manage') ? 3 : 2 }}</span>
         <h3 class="card-title">Simpan URL & kunci di website Anda</h3>
       </div>
       <div class="card-body space-y-3 text-sm">
@@ -202,10 +224,10 @@ JAGAIN_API_KEY=swaf_kunci_dari_halaman_kelola_website</pre>
       </div>
     </div>
 
-    {{-- Step 3 --}}
+    {{-- Step 4 --}}
     <div class="card">
       <div class="card-header justify-start">
-        <span class="{{ $stepNum }}">3</span>
+        <span class="{{ $stepNum }}">{{ Gate::allows('users.manage') ? 4 : 3 }}</span>
         <h3 class="card-title">Pasang middleware</h3>
       </div>
       <div class="card-body space-y-3 text-sm" data-tabs>
@@ -214,13 +236,26 @@ JAGAIN_API_KEY=swaf_kunci_dari_halaman_kelola_website</pre>
           memakai batas waktu 2 detik, dan tetap meneruskan request bila jagain.id tidak terjangkau.
         </p>
         <div class="segmented flex-wrap" role="tablist" aria-label="Teknologi website">
-          <button type="button" role="tab" aria-selected="true" data-tab="laravel">Laravel</button>
+          <button type="button" role="tab" aria-selected="true" data-tab="ai">Pakai AI (prompt)</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="laravel">Laravel</button>
           <button type="button" role="tab" aria-selected="false" data-tab="php">PHP / WordPress</button>
           <button type="button" role="tab" aria-selected="false" data-tab="express">Node.js Express</button>
           <button type="button" role="tab" aria-selected="false" data-tab="flask">Python Flask</button>
         </div>
+        <div data-tab-panel="ai" class="space-y-3">
+          <p class="{{ $body }}">
+            Tidak ingin menulis kode sendiri? Tempel prompt ini ke asisten AI yang membaca proyek Anda (Claude Code, Cursor, Copilot, ChatGPT, dll.).
+            Prompt sudah berisi alamat jagain.id dan aturan API. <strong class="font-medium">Ganti</strong> bagian kunci dengan
+            <code class="{{ $code }}">swaf_…</code> milik Anda saat AI menanyakannya, jangan menaruh kunci di dalam prompt bila AI-nya layanan publik.
+          </p>
+          <div class="relative">
+            <button type="button" class="btn btn-secondary btn-sm absolute right-2 top-2" data-copy="#snip-prompt-ai">Salin prompt</button>
+            <pre id="snip-prompt-ai" class="code-block max-h-[32rem] whitespace-pre-wrap">{{ $snip('prompt-ai') }}</pre>
+          </div>
+          <p class="{{ $muted }}">Setelah AI selesai, isi <code class="{{ $code }}">JAGAIN_URL</code> dan <code class="{{ $code }}">JAGAIN_API_KEY</code> di environment website, jalankan ulang aplikasinya, lalu uji di bawah.</p>
+        </div>
         @foreach (['laravel', 'php', 'express', 'flask'] as $name)
-          <div data-tab-panel="{{ $name }}" class="relative" @if (!$loop->first) hidden @endif>
+          <div data-tab-panel="{{ $name }}" class="relative" hidden>
             <button type="button" class="btn btn-secondary btn-sm absolute right-2 top-2" data-copy="#snip-{{ $name }}">Salin</button>
             <pre id="snip-{{ $name }}" class="code-block max-h-[32rem]">{{ $snip($name) }}</pre>
           </div>
@@ -263,10 +298,11 @@ JAGAIN_API_KEY=swaf_kunci_dari_halaman_kelola_website</pre>
 
     <div class="card">
       <div class="card-header"><h3 class="card-title">Pantau secara realtime</h3></div>
-      <div class="card-body text-sm">
+ <div class="card-body text-sm">
         <ul class="list-disc space-y-1.5 pl-5 {{ $body }}">
-          <li><a href="#overview" class="{{ $link }}">Ringkasan</a> memperbarui angka dan kejadian terbaru setiap 10 detik selama halaman terbuka.</li>
-          <li>Log forensik bisa difilter per jenis serangan dan diekspor ke CSV untuk laporan insiden.</li>
+          <li><strong class="font-medium">Alur realtime:</strong> setiap request pengunjung yang diperiksa langsung tercatat saat itu juga; tidak ada jeda batch. Buka Ringkasan atau Log forensik dan serangan percobaan muncul dalam hitungan detik.</li>
+          <li><a href="#overview" class="{{ $link }}">Ringkasan</a> memperbarui angka dan kejadian terbaru setiap 5 detik selama halaman terbuka.</li>
+          <li>Log forensik memuat ulang halaman pertamanya setiap 5 detik, bisa difilter per jenis serangan, dan diekspor ke CSV untuk laporan insiden.</li>
           <li>Kode insiden di halaman 403 (misalnya <code class="{{ $code }}">#128</code>) sama dengan ID di Log forensik, sehingga keluhan pengguna bisa dilacak.</li>
         </ul>
       </div>

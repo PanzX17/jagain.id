@@ -140,16 +140,50 @@ class SiteScanPassiveTest extends TestCase
         $this->assertSame(0, Http::recorded(fn (Request $r) => str_starts_with($r->url(), 'https://example-safe-check.invalid'))->count(), 'redirect tidak boleh diikuti');
     }
 
-    public function test_exposed_files_checks_six_paths_sequentially_and_flags_env_leak(): void
+    public function test_exposed_files_checks_nine_paths_sequentially_and_flags_env_leak(): void
     {
         Http::fake(fn (Request $r) => str_ends_with($r->url(), '/.env')
             ? Http::response("APP_KEY=base64:xxxx\nDB_PASSWORD=S3cr3tValue99\n", 200, ['Content-Type' => 'text/plain'])
             : Http::response('Not found', 404));
         $s = $this->scan(['exposed_files']);
         $this->assertSame('critical', $this->cats($s)['exposed.file'] ?? null);
-        $this->assertSame(6, $this->sent());
-        $this->assertSame([1, 1, 1, 1, 1], $this->pauses, 'jeda 1 detik antar request');
+        $this->assertSame(9, $this->sent());
+        $this->assertSame([1, 1, 1, 1, 1, 1, 1, 1], $this->pauses, 'jeda 1 detik antar request');
         $this->assertStringNotContainsString('S3cr3tValue99', json_encode($s->findings), 'nilai rahasia tidak boleh disimpan');
+    }
+
+    public function test_exposed_files_flags_phpinfo_and_laravel_log(): void
+    {
+        Http::fake(fn (Request $r) => match (true) {
+            str_ends_with($r->url(), '/phpinfo.php') => Http::response('<title>PHP Version 8.3.1</title>', 200),
+            str_ends_with($r->url(), '/storage/logs/laravel.log') => Http::response("[2026-12-01 10:00:00] production.ERROR: boom\n[stacktrace]\n#0 x", 200),
+            default => Http::response('Not found', 404),
+        });
+        $s = $this->scan(['exposed_files']);
+        $titles = array_column($s->findings, 'title');
+        $this->assertContains('File terekspos: /phpinfo.php', $titles);
+        $this->assertContains('File terekspos: /storage/logs/laravel.log', $titles);
+    }
+
+    public function test_http_methods_reads_allow_header_only(): void
+    {
+        Http::fake(fn (Request $r) => $r->method() === 'OPTIONS'
+            ? Http::response('', 200, ['Allow' => 'GET, HEAD, OPTIONS, TRACE, DELETE'])
+            : Http::response('ok', 200));
+        $s = $this->scan(['http_methods']);
+        $this->assertSame('medium', $this->cats($s)['http.methods'] ?? null);
+        $this->assertSame(0, $this->sent('DELETE') + $this->sent('TRACE'), 'metode berisiko tidak boleh dicoba');
+    }
+
+    public function test_page_content_finds_mixed_content_missing_sri_and_weak_csp(): void
+    {
+        $html = '<html><head><script src="http://contoh.co.id/a.js"></script><script src="https://cdn.pihak3.com/x.js"></script></head><body></body></html>';
+        Http::fake(fn () => Http::response($html, 200, ['Content-Security-Policy' => "script-src 'self' 'unsafe-inline'"]));
+        $s = $this->scan(['page_content']);
+        $c = $this->cats($s);
+        $this->assertSame('medium', $c['content.mixed'] ?? null);
+        $this->assertSame('low', $c['content.sri'] ?? null);
+        $this->assertSame('low', $c['csp.weak'] ?? null);
     }
 
     public function test_dns_email_and_error_verbose_and_csrf_and_jwt(): void

@@ -12,17 +12,18 @@ class SiteScan extends Model
         'headers' => 'Header & konfigurasi keamanan', 'tls' => 'TLS/SSL', 'nuclei' => 'Fingerprint & CVE publik (nuclei)', 'ports' => 'Port terbuka (nmap)',
         'cookies' => 'Cookie & sesi', 'cors' => 'Konfigurasi CORS', 'clickjacking' => 'Perlindungan clickjacking', 'open_redirect' => 'Open redirect',
         'error_verbose' => 'Error verbose', 'csrf' => 'CSRF token pada form', 'jwt' => 'JWT (jika ditemukan)', 'login_enum' => 'Enumerasi username login (hanya kedalaman Menyeluruh)',
+        'http_methods' => 'Metode HTTP berisiko (OPTIONS)', 'page_content' => 'Isi halaman: mixed content, SRI, CSP lemah',
         'subdomain' => 'Subdomain (pasif)', 'dns_email' => 'DNS & email (SPF/DKIM/DMARC)', 'exposed_files' => 'File/endpoint terekspos',
     ];
     public const GROUPS = [
         'Dasar' => ['headers', 'tls', 'nuclei', 'ports'],
-        'Aplikasi & Sesi' => ['cookies', 'cors', 'clickjacking', 'open_redirect', 'error_verbose', 'csrf', 'jwt', 'login_enum'],
+        'Aplikasi & Sesi' => ['cookies', 'cors', 'clickjacking', 'open_redirect', 'error_verbose', 'csrf', 'jwt', 'login_enum', 'http_methods', 'page_content'],
         'Infrastruktur & OSINT' => ['subdomain', 'dns_email', 'exposed_files'],
     ];
     public const DEPTHS = ['standar', 'menyeluruh'];
 
     protected $fillable = [
-        'user_id', 'domain', 'target_url', 'scopes', 'depth', 'status', 'stage', 'progress', 'consented_at', 'ip_address',
+        'user_id', 'domain', 'target_url', 'scopes', 'depth', 'scan_count', 'previous_summary', 'status', 'stage', 'progress', 'consented_at', 'ip_address',
         'findings', 'summary', 'tool_versions', 'error', 'started_at', 'finished_at',
     ];
 
@@ -32,6 +33,8 @@ class SiteScan extends Model
             'scopes' => 'array',
             'findings' => 'array',
             'summary' => 'array',
+            'previous_summary' => 'array',
+            'scan_count' => 'integer',
             'tool_versions' => 'array',
             'progress' => 'integer',
             'consented_at' => 'datetime',
@@ -56,6 +59,8 @@ class SiteScan extends Model
             'stage' => $this->stage,
             'progress' => $this->progress,
             'summary' => $this->summary,
+            'previous_summary' => $this->previous_summary,
+            'scan_count' => $this->scan_count ?: 1,
             'error' => $this->error,
             'by' => $this->user?->name,
             'created_at' => $this->created_at?->toIso8601String(),

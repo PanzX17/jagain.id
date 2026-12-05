@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApiClient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Socialite\Facades\Socialite;
@@ -48,6 +49,38 @@ class PlanAndGoogleTest extends TestCase
 
         $this->post('/plans/pro');
         $this->actingAs($user->fresh())->postJson('/app/api-clients', ['name' => 'Dua'])->assertCreated();
+    }
+
+    public function test_changing_plan_applies_the_website_limit_immediately(): void
+    {
+        $user = $this->user('p@test.local');
+        $this->actingAs($user)->post('/plans/pro');
+        foreach (['A', 'B', 'C'] as $n) {
+            $this->actingAs($user->fresh())->postJson('/app/api-clients', ['name' => $n])->assertCreated();
+        }
+        $state = fn () => ApiClient::where('created_by', $user->id)->orderBy('id')->pluck('enabled')->all();
+        $this->assertSame([true, true, true], $state());
+
+        $this->actingAs($user->fresh())->post('/plans/free')->assertRedirect('/dashboard');
+        $this->assertSame([true, false, false], $state());
+        $locked = ApiClient::where('created_by', $user->id)->orderBy('id')->get()[1];
+        $this->assertTrue($locked->plan_locked);
+        $this->assertNull(ApiClient::findActiveByKey('tidak-ada'));
+
+        $this->actingAs($user->fresh())->patchJson("/app/api-clients/{$locked->id}", ['enabled' => true])->assertStatus(422);
+
+        $this->actingAs($user->fresh())->post('/plans/pro');
+        $this->assertSame([true, true, true], $state());
+        $this->actingAs($user->fresh())->getJson('/app/api-clients')->assertJsonPath('meta.limit', 5)->assertJsonPath('meta.used', 3);
+    }
+
+    public function test_plan_label_is_shown_next_to_the_profile(): void
+    {
+        $user = $this->user('badge@test.local');
+        $this->actingAs($user)->post('/plans/pro');
+        $this->actingAs($user->fresh())->get('/dashboard')->assertOk()->assertSee('sb-plan', false)->assertSee('data-plan="pro"', false);
+        $this->assertSame(9, config('waf.plans.pro.price'));
+        $this->assertSame(29, config('waf.plans.business.price'));
     }
 
     public function test_google_button_and_routes_are_off_without_credentials(): void

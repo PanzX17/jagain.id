@@ -45,6 +45,10 @@ class Advice
         'exposed.file' => ['File konfigurasi, backup, atau repositori yang dapat diunduh publik dapat membocorkan kredensial dan kode sumber.', 'Hapus file dari web root, blokir aksesnya di web server, dan ganti semua kredensial yang mungkin sudah terbaca.'],
         'exposed.security-txt' => ['Informasi positif: kontak pelaporan kerentanan tersedia.', 'Pastikan isinya tetap mutakhir.'],
         'exposed.none' => ['Informasi: tidak ada file sensitif umum yang terbuka.', 'Pertahankan; tetap hindari menaruh backup di web root.'],
+        'http.methods' => ['Metode seperti TRACE, PUT, atau DELETE yang diiklankan publik memperluas permukaan serangan; TRACE dapat dipakai untuk membocorkan header (cross-site tracing).', 'Matikan TRACE/TRACK di web server dan batasi PUT/DELETE hanya pada endpoint API yang memerlukannya dan terautentikasi.'],
+        'csp.weak' => ['CSP yang mengizinkan inline/eval atau sumber skrip wildcard hampir tidak menahan XSS.', 'Pindahkan skrip inline ke berkas, pakai nonce atau hash, hapus unsafe-inline/unsafe-eval, dan daftarkan sumber skrip secara eksplisit.'],
+        'content.mixed' => ['Sumber yang dimuat lewat HTTP pada halaman HTTPS dapat disadap atau diganti penyerang di jaringan, dan browser dapat memblokirnya.', 'Ubah semua URL sumber menjadi https:// (atau path relatif) dan tambahkan CSP upgrade-insecure-requests.'],
+        'content.sri' => ['Skrip atau CSS dari domain lain yang dikompromikan akan langsung berjalan di situs Anda tanpa pengecekan integritas.', 'Tambahkan atribut integrity (hash SRI) dan crossorigin pada tag script/link pihak ketiga, atau host salinannya sendiri.'],
         'scan.skipped' => ['Tahap ini tidak dijalankan sehingga area tersebut belum teruji.', 'Pasang tool yang diperlukan (lihat dokumentasi) lalu ulangi pemindaian.'],
         'scan.error' => ['Tahap ini gagal dijalankan sehingga area tersebut belum teruji.', 'Periksa pesan galat dan ulangi pemindaian.'],
     ];

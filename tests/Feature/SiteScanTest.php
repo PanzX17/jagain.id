@@ -168,6 +168,44 @@ class SiteScanTest extends TestCase
         $this->get("/app/sitescans/{$scan->id}/report")->assertOk()->assertHeader('content-disposition');
     }
 
+    public function test_scanning_the_same_domain_again_updates_the_same_history_row(): void
+    {
+        Queue::fake();
+        config(['sitescan.cooldown_minutes' => 0]);
+        $admin = $this->user('admin');
+        $this->actingAs($admin);
+        $first = SiteScan::create([
+            'user_id' => $admin->id, 'domain' => 'contoh.co.id', 'target_url' => 'https://contoh.co.id/', 'scopes' => ['headers'], 'status' => 'done',
+            'consented_at' => now(), 'summary' => ['critical' => 0, 'high' => 1, 'medium' => 2, 'low' => 0, 'info' => 0], 'findings' => [['id' => 1]],
+        ]);
+
+        $this->postJson('/app/sitescans', $this->payload())->assertStatus(202)->assertJsonPath('data.id', $first->id)->assertJsonPath('data.scan_count', 2);
+
+        $this->assertSame(1, SiteScan::where('domain', 'contoh.co.id')->count(), 'tidak boleh ada baris riwayat baru');
+        $row = $first->fresh();
+        $this->assertSame('queued', $row->status);
+        $this->assertNull($row->findings);
+        $this->assertSame(2, $row->previous_summary['medium'], 'ringkasan lama disimpan untuk perbandingan');
+
+        $this->postJson('/app/sitescans', $this->payload(['domain' => 'contoh.test.id']))->assertStatus(422); // scan aktif: satu per admin
+    }
+
+    public function test_history_is_per_account_and_survives_relogin(): void
+    {
+        $a = $this->user('admin');
+        $b = User::create(['name' => 'B', 'email' => 'b@test.local', 'password' => 'password123', 'role' => 'admin', 'status' => 'active']);
+        $mine = SiteScan::create(['user_id' => $a->id, 'domain' => 'contoh.co.id', 'target_url' => 'https://contoh.co.id/', 'scopes' => ['headers'], 'status' => 'done', 'consented_at' => now()]);
+        $theirs = SiteScan::create(['user_id' => $b->id, 'domain' => 'teman.co.id', 'target_url' => 'https://teman.co.id/', 'scopes' => ['headers'], 'status' => 'done', 'consented_at' => now()]);
+
+        $this->actingAs($a)->getJson('/app/sitescans')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.domain', 'contoh.co.id');
+        $this->getJson("/app/sitescans/{$theirs->id}")->assertNotFound();
+        $this->get("/app/sitescans/{$theirs->id}/report")->assertNotFound();
+
+        $this->post('/logout');
+        $this->assertGuest();
+        $this->actingAs($a->fresh())->getJson("/app/sitescans/{$mine->id}")->assertOk();
+    }
+
     public function test_target_guard_accepts_public_and_rejects_ranges(): void
     {
         $this->assertTrue(TargetGuard::isPublicIp('93.184.216.34'));

@@ -51,7 +51,10 @@ export function initSiteScan(routes, onEnter) {
   const detail = document.getElementById('ss-detail');
   const live = document.getElementById('ss-live');
 
+  const SEL_KEY = 'jagain-sitescan-selected';
   let selected = null;
+  try { selected = Number(localStorage.getItem(SEL_KEY)) || null; } catch { /* storage diblokir */ }
+  const remember = (id) => { selected = id; try { localStorage.setItem(SEL_KEY, String(id)); } catch { /* abaikan */ } };
   let timer = null;
   let lastAnnounce = '';
   const itemUrl = (id) => routes.sitescanItem.replace('{id}', id);
@@ -70,7 +73,7 @@ export function initSiteScan(routes, onEnter) {
     syncSubmit();
     try {
       const res = await call(routes.sitescans, { method: 'POST', body: { domain: form.domain.value.trim(), scopes, depth: form.depth.value, consent: consent.checked } });
-      selected = res.data.id;
+      remember(res.data.id);
       consent.checked = false;
       form.domain.value = '';
       await refresh();
@@ -95,7 +98,8 @@ export function initSiteScan(routes, onEnter) {
     let rows;
     try { rows = (await call(routes.sitescans)).data; } catch (err) { showError(err.message); return; }
     renderList(rows);
-    if (selected == null && rows[0]) selected = rows[0].id;
+    // Pilihan tersimpan milik riwayat yang sudah tidak ada (mis. dihapus): kembali ke yang terbaru.
+    if ((selected == null || !rows.some((r) => r.id === selected)) && rows[0]) remember(rows[0].id);
     if (selected != null) await loadDetail(selected);
     schedule(rows.some((r) => r.status === 'queued' || r.status === 'running'));
   }
@@ -113,9 +117,9 @@ export function initSiteScan(routes, onEnter) {
         el('span', { class: 'flex items-center justify-between gap-2' },
           el('span', { class: 'font-medium break-all', text: r.domain }),
           el('span', { class: 'badge badge-neutral', text: STATUS[r.status] ?? r.status })),
-        el('span', { class: 'mt-1 block text-sm text-slate-600 dark:text-slate-400', text: `${fmt(r.created_at)}${r.by ? ' · ' + r.by : ''}` }));
+        el('span', { class: 'mt-1 block text-sm text-slate-600 dark:text-slate-400', text: `${fmt(r.created_at)}${r.scan_count > 1 ? ' · dipindai ' + r.scan_count + 'x' : ''}` }));
       if (r.id === selected) btn.classList.add('bg-slate-50', 'dark:bg-slate-800/60');
-      btn.addEventListener('click', () => { selected = r.id; refresh(); });
+      btn.addEventListener('click', () => { remember(r.id); refresh(); });
       list.append(el('li', {}, btn));
     }
   }
@@ -126,6 +130,18 @@ export function initSiteScan(routes, onEnter) {
     renderDetail(s);
     if (s.status === 'queued' || s.status === 'running') announce(`${s.domain}: ${s.stage ?? STATUS[s.status]}, ${s.progress}%`);
     else announce(`Pemindaian ${s.domain} ${STATUS[s.status].toLowerCase()}.`);
+  }
+
+  // Perbandingan dengan pemindaian sebelumnya pada domain yang sama (berguna saat presentasi: sebelum/sesudah perbaikan).
+  function compareLine(s) {
+    const p = s.previous_summary;
+    const base = `Pemindaian ke-${s.scan_count ?? 1} untuk domain ini.`;
+    if (!p || !s.summary) return el('p', { class: 'mt-3 text-sm text-slate-600 dark:text-slate-400', text: base });
+    const delta = Object.keys(SEV).filter((k) => k !== 'info').map((k) => {
+      const d = (s.summary[k] ?? 0) - (p[k] ?? 0);
+      return d === 0 ? null : `${SEV[k]} ${d > 0 ? '+' : ''}${d}`;
+    }).filter(Boolean);
+    return el('p', { class: 'mt-3 text-sm text-slate-600 dark:text-slate-400', text: `${base} Dibanding sebelumnya: ${delta.length ? delta.join(', ') : 'tidak ada perubahan'}.` });
   }
 
   function renderDetail(s) {
@@ -150,6 +166,7 @@ export function initSiteScan(routes, onEnter) {
       const row = el('div', { class: 'mt-4 flex flex-wrap gap-2' });
       for (const k of Object.keys(SEV)) row.append(el('span', { class: 'ss-sev', 'data-sev': k, text: `${SEV[k]}: ${s.summary[k] ?? 0}` }));
       parts.push(row);
+      parts.push(compareLine(s));
     }
     if (s.tool_versions && Object.keys(s.tool_versions).length) {
       parts.push(el('p', { class: 'mt-3 text-sm text-slate-600 dark:text-slate-400', text: 'Tool: ' + Object.entries(s.tool_versions).map(([k, v]) => `${k} ${v}`).join('; ') }));

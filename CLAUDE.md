@@ -62,9 +62,9 @@ Setiap hasil memiliki `engine`: `model` (Random Forest) atau `heuristic` (regex 
 
 Hanya dua peran: `admin` (semua fitur) dan `user` (Dashboard, Log forensik, Hubungkan website). Pendaftaran terbuka di `/register` selalu membuat `user`. Didefinisikan di `config/waf.php` → `permissions`; menu, tombol, rute, dan matriks "Pengguna & akses" membaca array ini.
 
-**Isolasi data (jangan dilonggarkan):** `user` hanya melihat website, API key, dan log miliknya (`ScanHistory::visibleTo`, `ApiClientController::authorizeOwner`), batas website mengikuti paket di `config/waf.php` → `plans`. Akun yang dinonaktifkan ikut mematikan API key miliknya. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
+**Isolasi data (jangan dilonggarkan):** `user` hanya melihat website, API key, dan log miliknya (`ScanHistory::visibleTo`, `ApiClientController::authorizeOwner`), batas website mengikuti paket di `config/waf.php` → `plans` dan berlaku langsung saat paket diganti (`ApiClient::enforcePlan`: kelebihan dimatikan + `plan_locked`, dipulihkan saat naik paket). Label paket tampil di samping profil sidebar. Akun yang dinonaktifkan ikut mematikan API key miliknya. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
 
-**Langganan hanya simulasi** (`PlanController`): jangan menambah kolom kartu, rekening, atau QRIS; selalu tampilkan keterangan simulasi. **Login Google** (`GoogleAuthController`, Socialite) aktif bila `GOOGLE_CLIENT_ID`/`SECRET` terisi; admin tidak bisa masuk lewat Google.
+**Uji Keamanan Website** (admin): riwayat disimpan per akun dan satu baris per domain; memindai domain yang sama lagi memperbarui baris itu (`scan_count`, `previous_summary`). **Langganan hanya simulasi** (`PlanController`): jangan menambah kolom kartu, rekening, atau QRIS; selalu tampilkan keterangan simulasi. **Login Google** (`GoogleAuthController`, Socialite) aktif bila `GOOGLE_CLIENT_ID`/`SECRET` terisi; admin tidak bisa masuk lewat Google.
 
 ## 5. Prinsip desain UI (jangan dilanggar)
 
@@ -85,7 +85,7 @@ php artisan migrate --seed            # pertama kali; seeder membuat 2 akun demo
 npm run build                         # atau `npm run dev` saat mengembangkan
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 5000
 php artisan serve --port 8000
-php artisan test                      # 71 test (dataset & folder training memakai storage/framework/testing)
+php artisan test                      # 85 test (dataset & folder training memakai storage/framework/testing)
 python backend/evaluate.py            # hitung ulang models/metrics.json
 ```
 

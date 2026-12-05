@@ -41,7 +41,7 @@ class SiteScanRunner
             $passive = $this->passive();
             $labels = [
                 'headers' => 'Memeriksa header keamanan', 'cookies' => 'Memeriksa cookie & sesi', 'cors' => 'Memeriksa konfigurasi CORS', 'clickjacking' => 'Memeriksa perlindungan clickjacking',
-                'open_redirect' => 'Memeriksa open redirect', 'error_verbose' => 'Memeriksa halaman error', 'csrf' => 'Memeriksa token CSRF', 'jwt' => 'Memeriksa JWT', 'login_enum' => 'Memeriksa pesan login (terbatas)',
+                'open_redirect' => 'Memeriksa open redirect', 'error_verbose' => 'Memeriksa halaman error', 'csrf' => 'Memeriksa token CSRF', 'jwt' => 'Memeriksa JWT', 'login_enum' => 'Memeriksa pesan login (terbatas)', 'http_methods' => 'Memeriksa metode HTTP', 'page_content' => 'Memeriksa isi halaman',
                 'tls' => 'Memeriksa TLS/SSL', 'nuclei' => 'Fingerprint & CVE publik (nuclei)', 'ports' => 'Memindai port (nmap)',
                 'subdomain' => 'Mencari subdomain (pasif)', 'dns_email' => 'Memeriksa DNS & email', 'exposed_files' => 'Memeriksa file terekspos',
             ];
@@ -61,6 +61,8 @@ class SiteScanRunner
                         'csrf' => $passive->csrf($target),
                         'jwt' => $passive->jwt($target),
                         'login_enum' => $passive->loginEnum($target),
+                        'http_methods' => $passive->httpMethods($target),
+                        'page_content' => $passive->pageContent($target),
                         'tls' => $this->tls($target),
                         'nuclei' => $this->nuclei($target),
                         'ports' => $this->ports($target),
@@ -211,6 +213,9 @@ class SiteScanRunner
             ->withHeaders($opt['headers'] ?? []);
         if (($opt['method'] ?? 'GET') === 'POST') {
             return $req->asForm()->post($url, $opt['form'] ?? []);
+        }
+        if (($opt['method'] ?? 'GET') === 'OPTIONS') {
+            return $req->send('OPTIONS', $url); // hanya membaca header Allow, tidak mengubah apa pun
         }
 
         return $req->get($url);

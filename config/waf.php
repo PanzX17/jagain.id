@@ -43,8 +43,8 @@ return [
     // 'sites' = batas website (API key) per akun Pengguna dan benar-benar diberlakukan.
     'plans' => [
         'free' => ['label' => 'Free', 'price' => 0, 'sites' => 1],
-        'pro' => ['label' => 'Pro', 'price' => 3, 'sites' => 5],
-        'business' => ['label' => 'Business', 'price' => 9, 'sites' => 20],
+        'pro' => ['label' => 'Pro', 'price' => 9, 'sites' => 5],
+        'business' => ['label' => 'Business', 'price' => 29, 'sites' => 20],
     ],
 
     'permissions' => [

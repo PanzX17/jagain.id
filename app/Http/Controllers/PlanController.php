@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ApiClient;
 use Illuminate\Http\Request;
 
 /**
@@ -33,10 +34,18 @@ class PlanController extends Controller
     {
         $info = config('waf.plans.' . $plan);
         abort_unless($info, 404);
+        $note = '';
         if (!$request->user()->isAdmin()) {
             $request->user()->forceFill(['plan' => $plan, 'plan_chosen_at' => now()])->save();
+            // Batas website langsung berlaku: yang melebihi paket baru dimatikan, yang terkunci dipulihkan saat naik paket.
+            $r = ApiClient::enforcePlan($request->user()->fresh());
+            if ($r['disabled'] > 0) {
+                $note = " {$r['disabled']} website dinonaktifkan karena melebihi batas {$info['sites']} website.";
+            } elseif ($r['restored'] > 0) {
+                $note = " {$r['restored']} website aktif kembali.";
+            }
         }
 
-        return redirect()->route('dashboard')->with('status', "Paket {$info['label']} aktif (simulasi, tidak ada tagihan).");
+        return redirect()->route('dashboard')->with('status', "Paket {$info['label']} aktif (simulasi, tidak ada tagihan).{$note}");
     }
 }

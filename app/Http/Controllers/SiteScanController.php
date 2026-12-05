@@ -18,12 +18,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class SiteScanController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $this->recoverStale();
 
+        // Riwayat bersifat per akun: tersimpan di database, jadi tetap ada setelah logout atau browser ditutup.
         return response()->json([
-            'data' => SiteScan::with('user:id,name')->latest('id')->limit(30)->get()->map->toApiArray(),
+            'data' => SiteScan::with('user:id,name')->where('user_id', $request->user()->id)->orderByDesc('created_at')->orderByDesc('id')->limit(50)->get()->map->toApiArray(),
         ]);
     }
 
@@ -75,7 +76,7 @@ class SiteScanController extends Controller
             }
 
             $scopes = array_values(array_unique($data['scopes']));
-            $scan = SiteScan::create([
+            $fields = [
                 'user_id' => $userId,
                 'domain' => $target['domain'],
                 'target_url' => $target['url'],
@@ -86,7 +87,21 @@ class SiteScanController extends Controller
                 'progress' => 0,
                 'consented_at' => now(),
                 'ip_address' => $request->ip(),
-            ]);
+                'findings' => null, 'summary' => null, 'tool_versions' => null, 'error' => null, 'started_at' => null, 'finished_at' => null,
+            ];
+            // Domain yang sama dipindai lagi oleh akun yang sama: perbarui baris riwayat lama, jangan menambah baris baru.
+            $existing = SiteScan::where('user_id', $userId)->where('domain', $target['domain'])->latest('id')->first();
+            if ($existing) {
+                SiteScan::where('user_id', $userId)->where('domain', $target['domain'])->where('id', '!=', $existing->id)->delete();
+                $existing->forceFill($fields + [
+                    'previous_summary' => $existing->status === 'done' ? $existing->summary : $existing->previous_summary,
+                    'scan_count' => ($existing->scan_count ?: 1) + 1,
+                    'created_at' => now(),
+                ])->save();
+                $scan = $existing;
+            } else {
+                $scan = SiteScan::create($fields);
+            }
             AuditLog::record($userId, 'sitescan.requested', $target['domain'], ['scan_id' => $scan->id, 'scopes' => $scopes, 'depth' => $depth, 'consent' => true], $request->ip());
         } finally {
             $lock->release();
@@ -97,18 +112,27 @@ class SiteScanController extends Controller
         return response()->json(['status' => 'success', 'data' => $scan->toApiArray()], 202);
     }
 
-    public function show(SiteScan $scan): JsonResponse
+    public function show(Request $request, SiteScan $scan): JsonResponse
     {
+        $this->authorizeOwner($request, $scan);
+
         return response()->json(['data' => $scan->load('user:id,name')->toApiArray(true)]);
     }
 
-    public function report(SiteScan $scan): StreamedResponse
+    public function report(Request $request, SiteScan $scan): StreamedResponse
     {
+        $this->authorizeOwner($request, $scan);
         $scan->load('user:id,name');
         $body = json_encode(['laporan' => 'Uji Keamanan Website — jagain.id'] + $scan->toApiArray(true), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $name = 'jagain-sitescan-' . preg_replace('/[^a-z0-9.-]+/i', '_', $scan->domain) . '-' . $scan->id . '.json';
 
         return response()->streamDownload(fn () => print($body), $name, ['Content-Type' => 'application/json; charset=UTF-8']);
+    }
+
+    /** 404 (bukan 403): admin lain tidak bisa menebak riwayat milik akun ini. */
+    private function authorizeOwner(Request $request, SiteScan $scan): void
+    {
+        abort_unless($scan->user_id === $request->user()->id, 404);
     }
 
     /** Scan yang "aktif" lebih lama dari batas keras + toleransi dianggap mati (worker berhenti). */

@@ -13,7 +13,20 @@ class ApiClientController extends Controller
         $user = $request->user();
         $clients = ApiClient::when(!$user->isAdmin(), fn ($q) => $q->where('created_by', $user->id))->orderBy('id')->get();
 
-        return response()->json(['data' => $clients->map->toApiArray()]);
+        return response()->json(['data' => $clients->map->toApiArray(), 'meta' => $this->quota($user)]);
+    }
+
+    /** Kuota website sesuai paket aktif (admin: tanpa batas). Dipakai UI agar angkanya selalu mengikuti paket. */
+    private function quota($user): array
+    {
+        $own = ApiClient::where('created_by', $user->id);
+
+        return [
+            'plan' => $user->isAdmin() ? null : $user->planInfo()['label'],
+            'limit' => $user->isAdmin() ? null : $user->planInfo()['sites'],
+            'used' => (clone $own)->count(),
+            'active' => (clone $own)->where('enabled', true)->count(),
+        ];
     }
 
     public function store(Request $request): JsonResponse
@@ -39,7 +52,14 @@ class ApiClientController extends Controller
     {
         $this->authorizeOwner($request, $client);
         $data = $request->validate(['enabled' => ['required', 'boolean']]);
-        $client->update($data);
+        $user = $request->user();
+        if ($data['enabled'] && !$client->enabled && !$user->isAdmin()) {
+            $limit = $user->planInfo()['sites'];
+            if (ApiClient::where('created_by', $user->id)->where('enabled', true)->count() >= $limit) {
+                return response()->json(['status' => 'error', 'message' => "Paket {$user->planInfo()['label']} hanya boleh mengaktifkan {$limit} website. Nonaktifkan yang lain atau naikkan paket."], 422);
+            }
+        }
+        $client->update($data + ['plan_locked' => false]);
 
         return response()->json(['status' => 'success', 'data' => $client->toApiArray()]);
     }

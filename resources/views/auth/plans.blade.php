@@ -28,7 +28,7 @@
         <p class="pr-cost"><span>${{ $p['price'] }}</span> / month</p>
         <p class="pr-desc">{{ $descriptions[$key] ?? '' }}</p>
         <ul class="pr-features">
-          @foreach ([$p['sites'] . ' website terhubung', 'Deteksi SQL injection, XSS, dan path traversal', 'Dashboard pemantauan', 'Log forensik website Anda'] as $feature)
+          @foreach ([$p['sites'] . ' website terhubung (batas langsung berlaku)', 'Deteksi SQL injection, XSS, dan path traversal', 'Pemantauan realtime di dashboard', 'Log forensik website Anda'] as $feature)
             <li>
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
               <span>{{ $feature }}</span>
