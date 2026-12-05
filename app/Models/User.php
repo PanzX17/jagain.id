@@ -35,6 +35,11 @@ class User extends Authenticatable
         return config('waf.plans.' . $this->plan) ?? config('waf.plans.free');
     }
 
+    public function needsPlan(): bool
+    {
+        return !$this->isAdmin() && $this->plan_chosen_at === null;
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

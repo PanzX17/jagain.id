@@ -15,7 +15,7 @@ class PlanController extends Controller
             return redirect()->route('dashboard');
         }
 
-        return view('auth.plans', ['plans' => config('waf.plans'), 'current' => $request->user()->plan]);
+        return view('auth.plans', ['plans' => config('waf.plans'), 'current' => $request->user()->needsPlan() ? null : $request->user()->plan]);
     }
 
     public function checkout(Request $request, string $plan)
@@ -34,7 +34,7 @@ class PlanController extends Controller
         $info = config('waf.plans.' . $plan);
         abort_unless($info, 404);
         if (!$request->user()->isAdmin()) {
-            $request->user()->forceFill(['plan' => $plan])->save();
+            $request->user()->forceFill(['plan' => $plan, 'plan_chosen_at' => now()])->save();
         }
 
         return redirect()->route('dashboard')->with('status', "Paket {$info['label']} aktif (simulasi, tidak ada tagihan).");

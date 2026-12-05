@@ -14,13 +14,13 @@ class WafTest extends TestCase
 
     private function user(string $role, string $status = 'active'): User
     {
-        return User::create([
+        return tap(User::create([
             'name' => ucfirst($role),
             'email' => "$role@test.local",
             'password' => 'password123',
             'role' => $role,
             'status' => $status,
-        ]);
+        ]), fn (User $u) => $u->forceFill(['plan_chosen_at' => now()])->save());
     }
 
     private function fakeModel(int $prediction, string $type = 'SQL Injection', float $confidence = 97.5): void

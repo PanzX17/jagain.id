@@ -19,6 +19,9 @@ class WafController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        if ($user->needsPlan()) {
+            return redirect()->route('plans'); // pilih paket dulu (simulasi), baru dashboard
+        }
         $metricsPath = config('waf.metrics_path');
         $metrics = is_file($metricsPath) ? json_decode((string) file_get_contents($metricsPath), true) : null;
 

@@ -27,14 +27,16 @@ class PlanAndGoogleTest extends TestCase
     public function test_paid_plan_needs_the_simulated_checkout(): void
     {
         $this->post('/register', [
-            'name' => 'A', 'email' => 'a@test.local', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123', 'plan' => 'pro',
-        ])->assertRedirect('/plans/pro/checkout');
+            'name' => 'A', 'email' => 'a@test.local', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123',
+        ])->assertRedirect('/plans');
         $user = User::where('email', 'a@test.local')->first();
         $this->assertSame('free', $user->fresh()->plan);
+        $this->get('/dashboard')->assertRedirect('/plans'); // belum memilih paket
 
         $this->get('/plans/pro/checkout')->assertOk()->assertSee('Ini hanya simulasi')->assertDontSee('name="card', false);
         $this->post('/plans/pro')->assertRedirect('/dashboard');
         $this->assertSame('pro', $user->fresh()->plan);
+        $this->actingAs($user->fresh())->get('/dashboard')->assertOk();
         $this->post('/plans/gratisan')->assertNotFound();
     }
 
@@ -60,7 +62,8 @@ class PlanAndGoogleTest extends TestCase
     {
         $this->fakeGoogle('baru@gmail.com');
 
-        $this->get('/auth/google/callback')->assertRedirect('/plans');
+        $this->get('/auth/google/callback')->assertRedirect('/dashboard');
+        $this->get('/dashboard')->assertRedirect('/plans');
         $this->assertAuthenticated();
         $this->assertDatabaseHas('users', ['email' => 'baru@gmail.com', 'role' => 'user', 'google_id' => 'g-1']);
     }

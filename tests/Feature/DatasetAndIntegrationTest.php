@@ -24,7 +24,7 @@ class DatasetAndIntegrationTest extends TestCase
 
     private function user(string $role): User
     {
-        return User::create(['name' => $role, 'email' => "$role@test.local", 'password' => 'password123', 'role' => $role, 'status' => 'active']);
+        return tap(User::create(['name' => $role, 'email' => "$role@test.local", 'password' => 'password123', 'role' => $role, 'status' => 'active']), fn (User $u) => $u->forceFill(['plan_chosen_at' => now()])->save());
     }
 
     private function csv(string $content, string $name = 'cmd.csv'): UploadedFile

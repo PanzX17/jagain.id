@@ -14,7 +14,7 @@ class RegistrationAndIsolationTest extends TestCase
 
     private function user(string $email, string $role = 'user'): User
     {
-        return User::create(['name' => $email, 'email' => $email, 'password' => 'password123', 'role' => $role, 'status' => 'active']);
+        return tap(User::create(['name' => $email, 'email' => $email, 'password' => 'password123', 'role' => $role, 'status' => 'active']), fn (User $u) => $u->forceFill(['plan_chosen_at' => now()])->save());
     }
 
     private function log(int $clientId, string $payload): void
@@ -30,7 +30,7 @@ class RegistrationAndIsolationTest extends TestCase
         $this->post('/register', [
             'name' => 'Baru', 'email' => 'baru@test.local', 'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123', 'role' => 'admin', 'status' => 'active',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect('/plans');
 
         $this->assertAuthenticated();
         $this->assertSame('user', User::where('email', 'baru@test.local')->value('role'));

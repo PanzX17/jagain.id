@@ -30,7 +30,10 @@
         @endforeach
       </div>
 
-      <p class="au-lead au-i" style="--i:5; margin-top:18px"><a href="{{ route('dashboard') }}" style="color:var(--mint); font-weight:600">Kembali ke dashboard</a></p>
+      <p class="au-lead au-i" style="--i:5; margin-top:18px">@if ($current)<a href="{{ route('dashboard') }}" style="color:var(--mint); font-weight:600">Kembali ke dashboard</a>@endif</p>
+      @unless ($current)
+        <form action="{{ route('logout') }}" method="POST" class="au-i" style="--i:5">@csrf<button type="submit" class="au-pick">Keluar</button></form>
+      @endunless
     </div>
   </div>
 </main>

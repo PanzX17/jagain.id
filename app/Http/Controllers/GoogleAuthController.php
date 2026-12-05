@@ -35,7 +35,6 @@ class GoogleAuthController extends Controller
             return $this->fail('Email akun Google ini belum terverifikasi.');
         }
 
-        $isNew = false;
         $user = User::where('google_id', $google->getId())->first();
 
         if (!$user && ($user = User::where('email', $email)->first())) {
@@ -52,7 +51,6 @@ class GoogleAuthController extends Controller
         if (!$user) {
             $user = new User(['name' => Str::limit($google->getName() ?: $email, 100, ''), 'email' => $email, 'password' => Str::random(40), 'role' => 'user', 'status' => 'active']);
             $user->forceFill(['google_id' => $google->getId()])->save();
-            $isNew = true;
         }
 
         if ($user->status !== 'active') {
@@ -63,7 +61,7 @@ class GoogleAuthController extends Controller
         $request->session()->regenerate();
         $user->update(['last_login_at' => now()]);
 
-        return redirect()->route($isNew ? 'plans' : 'dashboard');
+        return redirect()->route('dashboard'); // dashboard mengalihkan ke paket bila belum memilih
     }
 
     public static function enabled(): bool
