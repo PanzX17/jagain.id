@@ -39,8 +39,13 @@ return [
         'user' => 'Pengguna',
     ],
 
-    // Batas website (API key) per akun Pengguna; pendaftaran terbuka untuk umum.
-    'max_sites_per_user' => (int) env('WAF_MAX_SITES_PER_USER', 5),
+    // Paket langganan SIMULASI (tidak ada pembayaran). Harga hanya tampilan, dalam dolar AS per bulan.
+    // 'sites' = batas website (API key) per akun Pengguna dan benar-benar diberlakukan.
+    'plans' => [
+        'free' => ['label' => 'Free', 'price' => 0, 'sites' => 1],
+        'pro' => ['label' => 'Pro', 'price' => 3, 'sites' => 5],
+        'business' => ['label' => 'Business', 'price' => 9, 'sites' => 20],
+    ],
 
     'permissions' => [
         'model.view' => [

@@ -46,6 +46,18 @@
           <input id="password_confirmation" name="password_confirmation" type="password" class="au-input" autocomplete="new-password" required minlength="8">
         </div>
 
+        <fieldset class="au-plans au-i" style="--i:6">
+          <legend class="au-label">Paket</legend>
+          @foreach (config('waf.plans') as $key => $p)
+            <label class="au-plan">
+              <input type="radio" name="plan" value="{{ $key }}" @checked(old('plan', request('plan', 'free')) === $key)>
+              <span><strong>{{ $p['label'] }}</strong> {{ $p['sites'] }} website</span>
+              <span class="au-price">${{ $p['price'] }}/bulan</span>
+            </label>
+          @endforeach
+          <p class="au-note">Simulasi: tidak ada pembayaran sungguhan.</p>
+        </fieldset>
+
         @if ($errors->any())
           <div role="alert" id="au-error" class="au-alert">
             <i data-lucide="circle-alert" aria-hidden="true"></i>
@@ -53,11 +65,13 @@
           </div>
         @endif
 
-        <button type="submit" id="au-submit" class="au-submit au-i" style="--i:6" aria-busy="false">
+        <button type="submit" id="au-submit" class="au-submit au-i" style="--i:7" aria-busy="false">
           <span class="au-spin" aria-hidden="true"></span>
           <span>Daftar</span>
         </button>
       </form>
+
+      @include('partials.google-button')
 
       <p class="au-lead au-i" style="--i:7; margin-top:18px">Sudah punya akun? <a href="{{ route('login') }}" style="color:var(--mint); font-weight:600">Masuk</a></p>
     </div>

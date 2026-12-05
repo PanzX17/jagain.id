@@ -27,6 +27,14 @@ class User extends Authenticatable
         'last_login_at',
     ];
 
+    /**
+     * Paket langganan simulasi. Diisi lewat forceFill, tidak pernah langsung dari request.
+     */
+    public function planInfo(): array
+    {
+        return config('waf.plans.' . $this->plan) ?? config('waf.plans.free');
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

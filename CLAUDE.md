@@ -62,7 +62,9 @@ Setiap hasil memiliki `engine`: `model` (Random Forest) atau `heuristic` (regex 
 
 Hanya dua peran: `admin` (semua fitur) dan `user` (Dashboard, Log forensik, Hubungkan website). Pendaftaran terbuka di `/register` selalu membuat `user`. Didefinisikan di `config/waf.php` → `permissions`; menu, tombol, rute, dan matriks "Pengguna & akses" membaca array ini.
 
-**Isolasi data (jangan dilonggarkan):** `user` hanya melihat website, API key, dan log miliknya (`ScanHistory::visibleTo`, `ApiClientController::authorizeOwner`), maksimal `WAF_MAX_SITES_PER_USER` (5) website. Akun yang dinonaktifkan ikut mematikan API key miliknya. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
+**Isolasi data (jangan dilonggarkan):** `user` hanya melihat website, API key, dan log miliknya (`ScanHistory::visibleTo`, `ApiClientController::authorizeOwner`), batas website mengikuti paket di `config/waf.php` → `plans`. Akun yang dinonaktifkan ikut mematikan API key miliknya. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
+
+**Langganan hanya simulasi** (`PlanController`): jangan menambah kolom kartu, rekening, atau QRIS; selalu tampilkan keterangan simulasi. **Login Google** (`GoogleAuthController`, Socialite) aktif bila `GOOGLE_CLIENT_ID`/`SECRET` terisi; admin tidak bisa masuk lewat Google.
 
 ## 5. Prinsip desain UI (jangan dilanggar)
 

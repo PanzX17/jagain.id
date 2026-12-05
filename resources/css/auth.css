@@ -115,6 +115,20 @@ button, input { font: inherit; }
 .au-demo strong { display: block; font-size: 14px; font-weight: 600; }
 .au-demo span { display: block; font-size: 13px; color: var(--au-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* login Google & paket (simulasi) */
+.au-or { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; font-size: 13px; color: var(--au-dim); }
+.au-or::before, .au-or::after { content: ''; flex: 1; height: 1px; background: rgb(255 255 255 / 0.16); }
+.au-google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; border-radius: 9999px; background: #fff; color: #1f1f1f; font-weight: 600; text-decoration: none; }
+.au-plans { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.au-plan { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; font-size: 14px; background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.18); }
+label.au-plan { cursor: pointer; justify-content: flex-start; }
+label.au-plan .au-price { margin-left: auto; }
+.au-plan:has(input:checked) { border-color: var(--mint); }
+.au-plan input { accent-color: var(--mint); }
+.au-price { font-size: 13px; color: var(--au-dim); white-space: nowrap; }
+.au-note { font-size: 13px; color: var(--au-dim); }
+.au-pick { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 0; border-radius: 9999px; background: var(--mint); color: var(--green); font-weight: 600; text-decoration: none; cursor: pointer; }
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .au-input[aria-invalid="true"] { box-shadow: 0 0 0 2px #ff9a9a; } /* sorotan border merah pengganti shake */

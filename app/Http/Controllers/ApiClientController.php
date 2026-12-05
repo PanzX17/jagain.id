@@ -24,9 +24,9 @@ class ApiClientController extends Controller
         ]);
 
         $user = $request->user();
-        $limit = (int) config('waf.max_sites_per_user');
+        $limit = $user->planInfo()['sites'];
         if (!$user->isAdmin() && ApiClient::where('created_by', $user->id)->count() >= $limit) {
-            return response()->json(['status' => 'error', 'message' => "Maksimal {$limit} website per akun. Hapus salah satu untuk menambah yang baru."], 422);
+            return response()->json(['status' => 'error', 'message' => "Paket {$user->planInfo()['label']} dibatasi {$limit} website. Hapus salah satu atau ganti paket."], 422);
         }
 
         [$client, $key] = ApiClient::issue($data['name'], $data['domain'] ?? null, $request->user()->id);

@@ -72,6 +72,8 @@
         </button>
       </form>
 
+      @include('partials.google-button')
+
       <p class="au-lead au-i" style="--i:6; margin-top:18px">Belum punya akun? <a href="{{ route('register') }}" style="color:var(--mint); font-weight:600">Daftar</a></p>
     </div>
 

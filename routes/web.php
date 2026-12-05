@@ -4,8 +4,10 @@ use App\Http\Controllers\ApiClientController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DatasetController;
+use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LogController;
+use App\Http\Controllers\PlanController;
 use App\Http\Controllers\SiteScanController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WafController;
@@ -22,12 +24,19 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.submit')->middleware('throttle:5,1');
     Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->name('register.submit')->middleware('throttle:5,1,register');
+    Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('google.redirect');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
 // ── Dashboard (session + CSRF). Permissions come from config/waf.php ──
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [WafController::class, 'index'])->name('dashboard');
+
+    // Paket langganan simulasi
+    Route::get('/plans', [PlanController::class, 'index'])->name('plans');
+    Route::get('/plans/{plan}/checkout', [PlanController::class, 'checkout'])->name('plans.checkout');
+    Route::post('/plans/{plan}', [PlanController::class, 'choose'])->name('plans.choose');
 
     Route::prefix('app')->name('app.')->group(function () {
         Route::get('/health', [WafController::class, 'health'])->name('health');

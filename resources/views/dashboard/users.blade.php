@@ -30,6 +30,7 @@
               <td>
                 <p class="font-medium text-slate-900 dark:text-slate-100">{{ $u->name }} @if ($isSelf)<span class="font-normal text-slate-600 dark:text-slate-400">(Anda)</span>@endif</p>
                 <p class="text-slate-600 dark:text-slate-400">{{ $u->email }}</p>
+                @unless ($u->isAdmin())<p class="text-[13px] text-slate-600 dark:text-slate-400">Paket {{ $u->planInfo()['label'] }} (simulasi)</p>@endunless
               </td>
               @if ($canManage && !$isSelf)
                 <td>

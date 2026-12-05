@@ -229,6 +229,9 @@
               <p class="truncate text-[13px] text-slate-600 dark:text-slate-400">{{ $user->email }}</p>
               <p class="mt-1.5"><span class="badge badge-neutral">{{ $roleLabel }}</span></p>
             </div>
+            @unless ($user->isAdmin())
+              <a href="{{ route('plans') }}" class="popover-item">Paket {{ $user->planInfo()['label'] }} (simulasi)</a>
+            @endunless
             <div class="border-t border-slate-200 dark:border-slate-800 pt-1.5 space-y-0.5">
               <button type="button" id="health-indicator" class="popover-item" title="Klik untuk memeriksa ulang">
                 <span data-health-dot class="ml-1 mr-1 size-2 shrink-0 rounded-full bg-slate-400" aria-hidden="true"></span>

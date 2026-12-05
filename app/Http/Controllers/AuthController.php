@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use App\Models\User;
 
@@ -71,6 +72,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:150', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
+            'plan' => ['nullable', Rule::in(array_keys(config('waf.plans')))],
         ], [
             'email.unique' => 'Email ini sudah terdaftar. Silakan masuk.',
             'email.lowercase' => 'Tulis email dengan huruf kecil.',
@@ -78,12 +80,15 @@ class AuthController extends Controller
             'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
 
+        $plan = $data['plan'] ?? 'free';
+        unset($data['plan']); // paket berbayar baru aktif setelah halaman pembayaran simulasi
+
         $user = User::create($data + ['role' => 'user', 'status' => 'active', 'last_login_at' => now()]);
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('dashboard');
+        return $plan === 'free' ? redirect()->route('dashboard') : redirect()->route('plans.checkout', $plan);
     }
 
     /**

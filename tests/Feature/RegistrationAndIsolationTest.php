@@ -89,7 +89,6 @@ class RegistrationAndIsolationTest extends TestCase
 
     public function test_site_limit_and_deactivated_owner_key(): void
     {
-        config(['waf.max_sites_per_user' => 1]);
         $a = $this->user('a@test.local');
 
         $key = $this->actingAs($a)->postJson('/app/api-clients', ['name' => 'Satu'])->assertCreated()->json('api_key');
