@@ -25,7 +25,8 @@ ATURAN YANG HARUS DIIKUTI
 2. Panggil jagain.id untuk setiap request halaman (juga yang tanpa input), tetapi lewati file statis (css, js, gambar, font).
 3. Buang field sensitif dari body sebelum dikirim: password, password_confirmation, current_password, token CSRF, nomor kartu, NIK.
 4. Pakai timeout 2 detik. Bila jagain.id tidak terjangkau, error, atau membalas selain HTTP 200: LANJUTKAN request seperti biasa (fail-open) dan catat error di log aplikasi.
-5. Bila respons berisi "page": hentikan request dan kirim isi "page" sebagai HTML dengan status "page_status".
+5a. Bila respons berisi "decoy": true (serangan di form login), JANGAN tampilkan "page". Ganti nilai semua field login (kecuali token CSRF dan "remember") dengan string acak (field email memakai akhiran @example.invalid), lalu teruskan ke aplikasi supaya aplikasi menjawab "email atau kata sandi salah" seperti biasa.
+5. Selain itu, bila respons berisi "page": hentikan request dan kirim isi "page" sebagai HTML dengan status "page_status".
 6. Bila cookie "jagain_device" belum ada, buat nilai acak 32 karakter heksadesimal dan simpan setahun (HttpOnly, SameSite=Lax, Secure bila HTTPS).
 7. Bila URL membawa "jagain_owner", simpan nilainya sebagai cookie "jagain_owner" dengan atribut yang sama, dan jangan ikutkan parameter itu di query_params.
 8. Ambil ip_address dari IP pengunjung asli (perhatikan reverse proxy / header X-Forwarded-For yang dipercaya).

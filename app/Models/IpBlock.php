@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class IpBlock extends Model
@@ -33,6 +34,20 @@ class IpBlock extends Model
         }
 
         return $this->device_id === $device && (!str_starts_with($device, 'ua-') || $this->ip_address === $ip);
+    }
+
+    /**
+     * Catatan yang berlaku untuk satu pengunjung. Aturan untuk perangkat lebih spesifik daripada
+     * aturan seluruh IP; "allow" (daftar aman) berarti jangan diblokir.
+     */
+    public static function effective(Collection $active, string $ip, string $device): ?self
+    {
+        $matches = $active->filter(fn (self $b) => $b->matches($ip, $device));
+        $specific = $matches->whereNotNull('device_id');
+        $matches = $specific->isNotEmpty() ? $specific : $matches;
+
+        return $matches->firstWhere('kind', 'allow')
+            ?? $matches->sortByDesc(fn (self $b) => self::SEVERITY[$b->kind] ?? 0)->first();
     }
 
     public function toApiArray(): array

@@ -71,6 +71,36 @@ class VisitorBlockingTest extends TestCase
         $this->attack()->assertJsonPath('block.kind', 'permanent');
     }
 
+    public function test_attack_on_a_login_form_asks_for_a_decoy_until_the_visitor_is_blocked(): void
+    {
+        $login = ['url' => 'https://toko.example.com/api/auth/login', 'method' => 'POST', 'body' => '{"email":"admin\' OR \'1\'=\'1"}', 'query_params' => ''];
+
+        $this->hit(self::ATTACKER, $login)->assertJsonPath('decoy', true)->assertJsonPath('action', 'BLOCKED');
+        // Serangan di halaman lain tidak memakai pengecoh.
+        $this->attack(self::NEIGHBOUR)->assertJsonMissingPath('decoy');
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->hit(self::ATTACKER, $login);
+        }
+        $this->hit(self::ATTACKER, $login)->assertJsonPath('block.kind', 'temp')->assertJsonMissingPath('decoy');
+    }
+
+    public function test_allow_list_is_never_blocked_but_attacks_are_still_rejected(): void
+    {
+        $url = "/app/api-clients/{$this->site->id}/blocks";
+        $this->actingAs($this->owner)->postJson($url, ['ip_address' => self::IP, 'device_id' => self::ATTACKER, 'kind' => 'permanent'])->assertCreated();
+        $this->postJson($url, ['ip_address' => self::IP, 'kind' => 'allow'])->assertCreated();
+
+        for ($i = 0; $i < 7; $i++) {
+            $this->attack()->assertJsonPath('action', 'BLOCKED')->assertJsonMissingPath('block');
+        }
+        $this->hit()->assertJsonPath('action', 'ALLOWED');
+
+        // Aturan untuk satu perangkat tetap bisa dibuat di bawah IP yang aman.
+        $this->actingAs($this->owner)->postJson($url, ['ip_address' => self::IP, 'device_id' => self::NEIGHBOUR, 'kind' => 'permanent']);
+        $this->hit(self::NEIGHBOUR)->assertJsonPath('action', 'BLOCKED');
+    }
+
     public function test_brute_force_login_and_flooding_are_limited(): void
     {
         $this->site->update(['login_limit' => 3, 'rate_limit' => 10]);

@@ -52,8 +52,17 @@ class JagainWaf
                     'owner_token'  => $owner,
                 ]);
 
-            // "page" = halaman blokir/peringatan dari jagain.id, tinggal ditampilkan.
-            if ($verdict->successful() && $verdict->json('page')) {
+            // "decoy" = serangan di form login: ganti isinya, biarkan aplikasi menjawab "salah".
+            // "page"  = halaman blokir/peringatan dari jagain.id, tinggal ditampilkan.
+            if ($verdict->successful() && $verdict->json('decoy')) {
+                $fields = $request->isJson() ? $request->json() : $request->request;
+                foreach (array_keys($fields->all()) as $name) {
+                    if (!preg_match('/token|csrf|_method|remember/i', $name)) {
+                        $fields->set($name, bin2hex(random_bytes(8)) . (stripos($name, 'mail') !== false ? '@example.invalid' : ''));
+                    }
+                }
+                $request->query->replace([]);
+            } elseif ($verdict->successful() && $verdict->json('page')) {
                 return $remember(response($verdict->json('page'), $verdict->json('page_status', 403)));
             }
         } catch (ConnectionException $e) {

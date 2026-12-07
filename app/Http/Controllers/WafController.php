@@ -109,8 +109,13 @@ class WafController extends Controller
         $method = strtoupper($data['method'] ?? 'GET');
         $meta = ['ip_address' => $ip, 'source' => 'api'] + $this->siteMeta($request);
 
+        // Serangan di form login: website diminta menjawab "email atau kata sandi salah" seperti biasa.
+        $decoy = $method === 'POST' && preg_match('#(log-?in|sign-?in|masuk)(\.php)?/?$#i', (string) parse_url($url, PHP_URL_PATH)) === 1;
+
         if (!$client || empty($extra['track'])) {
-            return response()->json($this->scanner->inspectRequest($url, $method, $query, $body, $meta));
+            $result = $this->scanner->inspectRequest($url, $method, $query, $body, $meta);
+
+            return response()->json($result + ($decoy && $result['prediction'] === 1 ? ['decoy' => true] : []));
         }
 
         $device = VisitorGuard::identity($extra['device_id'] ?? null, $extra['user_agent'] ?? null);
@@ -140,7 +145,7 @@ class WafController extends Controller
             return $this->blockedVisitor($new, $ip, $result);
         }
 
-        return response()->json($result + $this->page('reject', $ip, $result['log_id']));
+        return response()->json($result + $this->page('reject', $ip, $result['log_id']) + ($decoy ? ['decoy' => true] : []));
     }
 
     private function blockedVisitor(IpBlock $block, string $ip, array $result = []): JsonResponse

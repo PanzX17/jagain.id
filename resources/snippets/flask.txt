@@ -6,6 +6,7 @@ from urllib.parse import parse_qsl, urlencode
 
 import requests
 from flask import g, request
+from werkzeug.datastructures import ImmutableMultiDict
 
 SENSITIVE = {"password", "password_confirmation", "csrf_token"}
 
@@ -51,7 +52,13 @@ def init_jagain(app, url=None, key=None, timeout=2):
                 },
                 timeout=timeout,
             )
-            if r.ok and r.json().get("page"):  # halaman blokir/peringatan dari jagain.id
+            if r.ok and r.json().get("decoy") and isinstance(data, dict) and data:  # serangan di form login: ganti isinya, biarkan aplikasi menjawab "salah"
+                fake = {k: secrets.token_hex(8) + ("@example.invalid" if "mail" in k.lower() else "") for k in data if not any(s in k.lower() for s in ("token", "csrf", "remember"))}
+                if request.is_json:
+                    data.update(fake)  # get_json() menyimpan objek ini, jadi view membaca nilai palsu
+                else:
+                    request.form = ImmutableMultiDict({**data, **fake})
+            elif r.ok and r.json().get("page"):  # halaman blokir/peringatan dari jagain.id
                 return r.json()["page"], r.json().get("page_status", 403)
         except requests.RequestException:
             pass  # WAF tidak terjangkau: fail-open

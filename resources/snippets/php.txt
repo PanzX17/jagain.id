@@ -58,6 +58,14 @@
     curl_close($ch);
 
     $verdict = $status === 200 ? json_decode((string) $response, true) : null;
+    if (!empty($verdict['decoy']) && $_POST) { // serangan di form login: ganti isinya, biarkan aplikasi menjawab "salah"
+        foreach (array_keys($_POST) as $name) {
+            if (!preg_match('/token|csrf|nonce|remember|submit|redirect/i', (string) $name)) {
+                $_POST[$name] = $_REQUEST[$name] = bin2hex(random_bytes(8)) . (stripos((string) $name, 'mail') !== false ? '@example.invalid' : '');
+            }
+        }
+        return;
+    }
     if (!empty($verdict['page'])) { // halaman blokir/peringatan dari jagain.id
         http_response_code((int) ($verdict['page_status'] ?? 403));
         header('Content-Type: text/html; charset=UTF-8');

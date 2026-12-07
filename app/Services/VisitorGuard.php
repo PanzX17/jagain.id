@@ -44,8 +44,8 @@ class VisitorGuard
         if ($trusted) {
             return [$visitor, null];
         }
-        if ($block = $this->activeBlock($client, $ip, $device)) {
-            return [$visitor, $block];
+        if ($rule = $this->rule($client, $ip, $device)) {
+            return [$visitor, $rule->kind === 'allow' ? null : $rule];
         }
 
         $key = "guard:{$client->id}:{$ip}:{$device}";
@@ -71,7 +71,7 @@ class VisitorGuard
     public function recordAttack(ApiClient $client, SiteVisitor $visitor): ?IpBlock
     {
         $visitor->increment('attacks');
-        if ($visitor->trusted) {
+        if ($visitor->trusted || $this->rule($client, $visitor->ip_address, $visitor->device_id)?->kind === 'allow') {
             return null;
         }
 
@@ -93,9 +93,9 @@ class VisitorGuard
 
     public function block(ApiClient $client, string $ip, ?string $device, string $kind, string $source, string $reason, ?int $minutes = null): IpBlock
     {
-        // Satu blokir aktif per sasaran: yang baru menggantikan yang lama.
+        // Satu aturan aktif per sasaran. Memasukkan seluruh IP ke daftar aman juga membuka blokir perangkatnya.
         IpBlock::active()->where('api_client_id', $client->id)->where('ip_address', $ip)
-            ->where(fn ($q) => $device === null ? $q->whereNull('device_id') : $q->where('device_id', $device))
+            ->when(!($kind === 'allow' && $device === null), fn ($q) => $q->where(fn ($w) => $device === null ? $w->whereNull('device_id') : $w->where('device_id', $device)))
             ->update(['lifted_at' => now()]);
 
         return IpBlock::create([
@@ -109,14 +109,14 @@ class VisitorGuard
         ]);
     }
 
-    public function activeBlock(ApiClient $client, string $ip, string $device): ?IpBlock
+    /** Aturan aktif untuk pengunjung ini: blokir, peringatan, atau daftar aman. */
+    public function rule(ApiClient $client, string $ip, string $device): ?IpBlock
     {
-        return IpBlock::active()->where('api_client_id', $client->id)
+        $active = IpBlock::active()->where('api_client_id', $client->id)
             ->where(fn ($q) => $q->where('ip_address', $ip)->orWhere('device_id', $device))
-            ->get()
-            ->filter(fn (IpBlock $b) => $b->matches($ip, $device))
-            ->sortByDesc(fn (IpBlock $b) => IpBlock::SEVERITY[$b->kind] ?? 0)
-            ->first();
+            ->get();
+
+        return IpBlock::effective($active, $ip, $device);
     }
 
     /** Pelanggaran pertama diblokir sementara; mengulang dalam 7 hari diblokir tetap. */

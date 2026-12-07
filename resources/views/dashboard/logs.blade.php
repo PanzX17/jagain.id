@@ -89,6 +89,14 @@
   </div>
 
   <div id="visitors-panel" hidden>
+    <form id="ip-form" class="card card-body mb-6 flex flex-wrap items-end gap-3">
+      <div class="w-full sm:w-80">
+        <label for="ip-input" class="field-label">Tindak IP tertentu</label>
+        <input id="ip-input" name="ip" type="text" class="input input-mono" placeholder="203.0.113.10" autocomplete="off" spellcheck="false" required>
+      </div>
+      <button type="submit" class="btn btn-secondary">Blokir atau amankan</button>
+    </form>
+
     <div class="card">
       <div class="card-header"><h3 class="card-title">Pengunjung</h3></div>
       <div class="overflow-x-auto">
@@ -110,7 +118,7 @@
     </div>
 
     <div class="card mt-6">
-      <div class="card-header"><h3 class="card-title">Blokir aktif</h3></div>
+      <div class="card-header"><h3 class="card-title">Blokir &amp; daftar aman</h3></div>
       <div class="overflow-x-auto">
         <table class="data-table">
           <thead>

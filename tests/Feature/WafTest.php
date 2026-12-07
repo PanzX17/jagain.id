@@ -270,6 +270,18 @@ class WafTest extends TestCase
         \Illuminate\Support\Facades\File::deleteDirectory(config('waf.dataset_dir'));
     }
 
+    public function test_attack_on_login_shows_the_normal_wrong_password_message(): void
+    {
+        $this->user('user');
+        config(['services.jagain.url' => 'https://waf.test', 'services.jagain.key' => 'swaf_test']);
+        Http::fake(['waf.test/*' => Http::response(['action' => 'BLOCKED', 'decoy' => true, 'page' => 'DITOLAK'])]);
+
+        // Isi asli yang benar sekalipun diganti, jadi yang tampil hanya pesan gagal masuk biasa.
+        $this->post('/login', ['email' => 'user@test.local', 'password' => 'password123'])
+            ->assertRedirect()->assertSessionHasErrors('email')->assertDontSee('DITOLAK');
+        $this->assertGuest();
+    }
+
     public function test_jagain_filter_blocks_strips_secrets_and_fails_open(): void
     {
         config(['services.jagain.url' => 'https://waf.test', 'services.jagain.key' => 'swaf_test']);

@@ -68,6 +68,9 @@ Hanya dua peran: `admin` (semua fitur) dan `user` (Dashboard, Log forensik, Hubu
 
 - Middleware website mengirim `track`, `device_id` (cookie `jagain_device`), `user_agent`, `owner_token` ke `/api/v1/inspect-traffic`; bila balasan berisi `page`, website menampilkannya dengan `page_status`. Tanpa `track`, perilaku lama (tanpa blokir).
 - `app/Services/VisitorGuard.php`: serangan >= `block_after`/10 menit atau login >= `login_limit`/5 menit -> blokir 30 menit, mengulang dalam 7 hari -> tetap; > `rate_limit`/menit -> dibatasi 10 menit. Ambang diatur per website. Blokir default per perangkat (bukan seluruh IP, karena NAT). Perangkat pemilik (link `?jagain_owner=`) tidak pernah diblokir.
+- Serangan pada form login (`decoy: true`): middleware mengganti isi field dengan nilai acak lalu meneruskan, sehingga aplikasi menampilkan pesan gagal masuk aslinya. Setelah ambang blokir tercapai barulah halaman blokir tampil.
+- Daftar aman (`ip_blocks.kind = allow`) tidak pernah diblokir otomatis; aturan perangkat mengalahkan aturan IP.
+- Server produksi di balik NAT: semua pengunjung tampak sebagai `10.10.0.1` sampai penyedia meneruskan IP asli.
 - Halaman blokir bergaya terminal yang meledek: `resources/views/blockpage.blade.php` (tanpa aset eksternal).
 - UI: pilihan website + tab "Pengunjung & blokir" di Log forensik, kartu kondisi website di Dashboard, pop-up peringatan (`resources/js/monitor.js`, `SiteMonitorController`).
 - Status down butuh penjadwal: `php artisan schedule:work` (lokal) atau cron `* * * * * php artisan schedule:run` (server). Docker sudah menjalankannya di `deploy/docker/start.sh`.

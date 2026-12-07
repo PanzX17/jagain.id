@@ -63,6 +63,8 @@ class JagainWaf
 
             if ($verdict->status() !== 200) {
                 Log::error('jagain.id membalas HTTP ' . $verdict->status() . ', request diteruskan.');
+            } elseif ($verdict->json('decoy')) {
+                $this->decoy($request); // aplikasi menjawab "salah" sendiri; payload tidak pernah sampai
             } elseif ($verdict->json('page')) {
                 return $remember(response($verdict->json('page'), (int) $verdict->json('page_status', 403))
                     ->header('Content-Type', 'text/html; charset=UTF-8'));
@@ -75,6 +77,18 @@ class JagainWaf
         }
 
         return $remember($next($request));
+    }
+
+    private function decoy(Request $request): void
+    {
+        $fields = $request->isJson() ? $request->json() : $request->request;
+        foreach ($fields->all() as $key => $value) {
+            if (!preg_match('/token|csrf|_method|remember/i', (string) $key)) {
+                $fake = bin2hex(random_bytes(8));
+                $fields->set($key, preg_match('/mail/i', (string) $key) ? "{$fake}@example.invalid" : $fake);
+            }
+        }
+        $request->query->replace([]);
     }
 
     private function strip(array $data): array

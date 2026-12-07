@@ -15,7 +15,8 @@ const STATUS = {
   down: '<span class="badge badge-blocked">Down</span>',
   unchecked: '<span class="badge badge-neutral">Belum dicek</span>',
 };
-const KIND = { warn: 'Diperingatkan', throttle: 'Dibatasi', temp: 'Diblokir sementara', permanent: 'Diblokir tetap' };
+const KIND = { warn: 'Diperingatkan', throttle: 'Dibatasi', temp: 'Diblokir sementara', permanent: 'Diblokir tetap', allow: 'Daftar aman' };
+const PRIVATE_IP = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
 export function initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, getCurrent, setLogSite }) {
   if (!routes.monitor) return;
@@ -88,9 +89,9 @@ export function initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, get
         <td class="text-right tabular-nums">${nf.format(v.requests)}</td>
         <td class="text-right tabular-nums ${v.attacks ? 'text-danger-text font-medium' : ''}">${nf.format(v.attacks)}</td>
         <td class="whitespace-nowrap">${esc(fmtTime(v.last_seen_at))}</td>
-        <td>${v.trusted ? '<span class="badge badge-info">Pemilik</span>' : v.block ? `<span class="badge ${v.block.kind === 'warn' ? 'badge-warn' : 'badge-blocked'}">${KIND[v.block.kind]}</span>` : '<span class="badge badge-allowed">Normal</span>'}</td>
+        <td>${v.trusted ? '<span class="badge badge-info">Pemilik</span>' : v.block ? `<span class="badge ${v.block.kind === 'warn' ? 'badge-warn' : v.block.kind === 'allow' ? 'badge-info' : 'badge-blocked'}">${KIND[v.block.kind]}</span>` : '<span class="badge badge-allowed">Normal</span>'}</td>
         <td class="whitespace-nowrap text-right">
-          ${v.trusted ? '' : v.block ? `<button type="button" class="btn btn-ghost btn-sm" data-unblock="${v.block.id}">Buka blokir</button>` : ''}
+          ${v.trusted ? '' : v.block ? `<button type="button" class="btn btn-ghost btn-sm" data-unblock="${v.block.id}">${v.block.kind === 'allow' ? 'Hapus dari daftar aman' : 'Buka blokir'}</button>` : ''}
           ${v.trusted ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-act="${i}">Tindak</button>`}
         </td>
       </tr>`).join('')
@@ -102,9 +103,9 @@ export function initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, get
         <td class="font-mono text-[13px]">${esc(device(b.device_id))}</td>
         <td>${KIND[b.kind]}${esc(until(b))}</td>
         <td>${esc(b.reason)}</td>
-        <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" data-unblock="${b.id}">Buka blokir</button></td>
+        <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" data-unblock="${b.id}">${b.kind === 'allow' ? 'Hapus' : 'Buka blokir'}</button></td>
       </tr>`).join('')
-      : '<tr><td colspan="5" class="text-slate-600 dark:text-slate-400">Tidak ada yang sedang diblokir.</td></tr>';
+      : '<tr><td colspan="5" class="text-slate-600 dark:text-slate-400">Tidak ada yang sedang diblokir atau masuk daftar aman.</td></tr>';
 
     const form = $('#rules-form');
     if (!form.contains(document.activeElement)) Object.entries(data.rules).forEach(([k, v]) => { form.elements[k].value = v; });
@@ -117,6 +118,7 @@ export function initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, get
     form.dataset.site = site;
     form.elements.ip_address.value = ip;
     $('#block-ip').textContent = ip;
+    $('#block-private').hidden = !PRIVATE_IP.test(ip);
     form.querySelector('input[name="scope"][value="device"]').disabled = !deviceId;
     form.dataset.device = deviceId ?? '';
     $('#block-device').textContent = deviceId ? device(deviceId) : 'tidak diketahui';
@@ -129,7 +131,7 @@ export function initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, get
     const f = new FormData(form);
     const [kind, minutes] = String(f.get('action')).split(':');
     const wholeIp = f.get('scope') === 'ip';
-    if (wholeIp && kind !== 'warn' && !window.confirm(`Blokir seluruh IP ${f.get('ip_address')}? Semua orang di jaringan itu ikut terkena, termasuk mungkin Anda. Pasang "Link akses pemilik" dulu bila Anda memakai jaringan yang sama.`)) return;
+    if (wholeIp && kind !== 'warn' && kind !== 'allow' && !window.confirm(`Blokir seluruh IP ${f.get('ip_address')}? Semua orang di jaringan itu ikut terkena, termasuk mungkin Anda. Pasang "Link akses pemilik" dulu bila Anda memakai jaringan yang sama.`)) return;
     try {
       await api(siteUrl(form.dataset.site, '/blocks'), {
         method: 'POST',
@@ -142,7 +144,7 @@ export function initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, get
         },
       });
       dialog.close();
-      toast(kind === 'warn' ? 'Peringatan akan tampil pada kunjungan berikutnya.' : 'Blokir diterapkan.');
+      toast(kind === 'warn' ? 'Peringatan akan tampil pada kunjungan berikutnya.' : kind === 'allow' ? 'Dimasukkan ke daftar aman.' : 'Blokir diterapkan.');
       loadVisitors();
     } catch (err) {
       toast(err.message);
@@ -165,6 +167,11 @@ export function initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, get
         toast(err.message);
       }
     }
+  });
+
+  $('#ip-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    openBlockDialog(siteId, e.target.elements.ip.value.trim(), null);
   });
 
   $('#rules-form')?.addEventListener('submit', async e => {

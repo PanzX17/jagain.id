@@ -99,7 +99,7 @@ class SiteMonitorController extends Controller
                 'attacks' => $v->attacks,
                 'trusted' => $v->trusted,
                 'last_seen_at' => $v->last_seen_at?->toIso8601String(),
-                'block' => $v->trusted ? null : $blocks->first(fn (IpBlock $b) => $b->matches($v->ip_address, $v->device_id))?->toApiArray(),
+                'block' => $v->trusted ? null : IpBlock::effective($blocks, $v->ip_address, $v->device_id)?->toApiArray(),
             ]),
         ]);
     }
@@ -110,7 +110,7 @@ class SiteMonitorController extends Controller
         $data = $request->validate([
             'ip_address' => ['required', 'ip'],
             'device_id' => ['nullable', 'string', 'max:40'],
-            'kind' => ['required', Rule::in(['warn', 'temp', 'permanent'])],
+            'kind' => ['required', Rule::in(['warn', 'temp', 'permanent', 'allow'])],
             'minutes' => ['required_if:kind,temp', 'nullable', Rule::in([30, 60, 1440])],
             'all_sites' => ['nullable', 'boolean'],
         ]);

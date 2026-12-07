@@ -45,7 +45,11 @@ module.exports = function jagainWaf({
       });
       if (r.ok) {
         const verdict = await r.json();
-        if (verdict.page) { // halaman blokir/peringatan dari jagain.id
+        if (verdict.decoy && Object.keys(req.body || {}).length) { // serangan di form login: ganti isinya, biarkan aplikasi menjawab "salah"
+          Object.keys(req.body || {}).filter((k) => !/token|csrf|remember/i.test(k)).forEach((k) => {
+            req.body[k] = randomBytes(8).toString('hex') + (/mail/i.test(k) ? '@example.invalid' : '');
+          });
+        } else if (verdict.page) { // halaman blokir/peringatan dari jagain.id
           return res.status(verdict.page_status || 403).type('html').send(verdict.page);
         }
       }

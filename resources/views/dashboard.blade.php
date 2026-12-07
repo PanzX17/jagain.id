@@ -287,6 +287,7 @@
   <form id="block-form" class="card-body space-y-4">
     <h3 id="block-title" class="card-title">Tindak <span id="block-ip" class="font-mono"></span></h3>
     <input type="hidden" name="ip_address">
+    <p id="block-private" class="badge badge-warn whitespace-normal" hidden>Ini alamat jaringan privat. Bila semua pengunjung muncul dengan IP ini, server ada di balik NAT dan memblokir seluruh IP akan memblokir semua orang.</p>
     <fieldset class="space-y-1.5">
       <legend class="field-label">Tindakan</legend>
       <label class="flex gap-2"><input type="radio" name="action" value="warn" checked> Peringatkan (tampil sekali, masih bisa lanjut)</label>
@@ -294,6 +295,7 @@
       <label class="flex gap-2"><input type="radio" name="action" value="temp:60"> Blokir 1 jam</label>
       <label class="flex gap-2"><input type="radio" name="action" value="temp:1440"> Blokir 24 jam</label>
       <label class="flex gap-2"><input type="radio" name="action" value="permanent"> Blokir tetap (sampai dibuka)</label>
+      <label class="flex gap-2"><input type="radio" name="action" value="allow"> Jangan diblokir (daftar aman; serangannya tetap ditolak)</label>
     </fieldset>
     <fieldset class="space-y-1.5">
       <legend class="field-label">Sasaran</legend>
