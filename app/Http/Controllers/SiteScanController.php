@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\SiteScan;
 use App\Services\SiteScan\TargetGuard;
 use App\Services\SiteScan\TargetRejected;
+use App\Services\SiteScan\WordReport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -119,14 +120,14 @@ class SiteScanController extends Controller
         return response()->json(['data' => $scan->load('user:id,name')->toApiArray(true)]);
     }
 
-    public function report(Request $request, SiteScan $scan): StreamedResponse
+    public function report(Request $request, SiteScan $scan, WordReport $word): StreamedResponse
     {
         $this->authorizeOwner($request, $scan);
         $scan->load('user:id,name');
-        $body = json_encode(['laporan' => 'Uji Keamanan Website — jagain.id'] + $scan->toApiArray(true), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $name = 'jagain-sitescan-' . preg_replace('/[^a-z0-9.-]+/i', '_', $scan->domain) . '-' . $scan->id . '.json';
+        $body = $word->build($scan);
+        $name = 'jagain-sitescan-' . preg_replace('/[^a-z0-9.-]+/i', '_', $scan->domain) . '-' . $scan->id . '.docx';
 
-        return response()->streamDownload(fn () => print($body), $name, ['Content-Type' => 'application/json; charset=UTF-8']);
+        return response()->streamDownload(fn () => print($body), $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
     }
 
     /** 404 (bukan 403): admin lain tidak bisa menebak riwayat milik akun ini. */

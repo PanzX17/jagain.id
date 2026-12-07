@@ -165,7 +165,18 @@ class SiteScanTest extends TestCase
             'findings' => [['id' => 1, 'severity' => 'medium', 'category' => 'header.csp', 'title' => 'CSP tidak ada', 'evidence' => 'x', 'why' => 'y', 'fix' => 'z']],
         ]);
         $this->getJson("/app/sitescans/{$scan->id}")->assertOk()->assertJsonPath('data.findings.0.title', 'CSP tidak ada');
-        $this->get("/app/sitescans/{$scan->id}/report")->assertOk()->assertHeader('content-disposition');
+        // Bukti berasal dari situs yang dipindai: markup dan karakter kontrol tidak boleh merusak dokumen.
+        $scan->update(['findings' => [['evidence' => "<script>&"] + $scan->findings[0]]]);
+        $res = $this->get("/app/sitescans/{$scan->id}/report")->assertOk()->assertHeader('content-disposition');
+        $this->assertStringContainsString('.docx', $res->headers->get('content-disposition'));
+
+        $path = tempnam(sys_get_temp_dir(), 'docx') . '.zip';
+        file_put_contents($path, $res->streamedContent());
+        $xml = (new \PharData($path))['word/document.xml']->getContent();
+        unlink($path);
+        $this->assertNotFalse(simplexml_load_string($xml));
+        $this->assertStringContainsString('CSP tidak ada', $xml);
+        $this->assertStringContainsString('&lt;script&gt;&amp;', $xml);
     }
 
     public function test_scanning_the_same_domain_again_updates_the_same_history_row(): void

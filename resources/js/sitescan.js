@@ -150,7 +150,7 @@ export function initSiteScan(routes, onEnter) {
       el('div', {}, el('h3', { class: 'text-base break-all', text: s.domain }),
         el('p', { class: 'mt-1 text-sm text-slate-600 dark:text-slate-400', text: `${STATUS[s.status] ?? s.status} · ${fmt(s.created_at)} · cakupan: ${(s.scopes || []).join(', ')}` })));
     if (s.status === 'done' || s.status === 'failed') {
-      head.append(el('a', { class: 'btn btn-secondary', href: `${itemUrl(s.id)}/report`, download: '' }, 'Unduh laporan (JSON)'));
+      head.append(el('a', { class: 'btn btn-secondary', href: `${itemUrl(s.id)}/report`, download: '' }, 'Unduh laporan (Word)'));
     }
     const parts = [head];
 
