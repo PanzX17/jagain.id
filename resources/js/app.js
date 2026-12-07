@@ -271,7 +271,7 @@ function initDashboard(root, introReady = Promise.resolve()) {
   let current = null;
 
   // Old hashes from before "Integrasi API" moved under "Hubungkan website".
-  const HASH_ALIASES = { docs: 'sites-keys', 'connected-sites': 'sites-keys' };
+  const HASH_ALIASES = { docs: 'sites-keys', 'connected-sites': 'sites-keys', 'landing-testimonials': 'landing-contact' };
 
   // ── Router (hash based, so back/forward and links like #logs work) ──
   function showView(id) {
@@ -1302,9 +1302,7 @@ function initLandingCms(routes, onEnter) {
   const view = $('[data-landing-cms]');
   if (!view || !routes.landing) return;
 
-  let state = { contact: {}, testimonials: [], projects: [], messages: [] };
-  const tmUrl = id => routes.landingTestimonialItem.replace('{id}', encodeURIComponent(id));
-  const pjUrl = id => routes.landingProjectItem.replace('{id}', encodeURIComponent(id));
+  let state = { contact: {}, messages: [] };
   const msgUrl = id => routes.landingMessageItem.replace('{id}', encodeURIComponent(id));
 
   function renderContactAndMessages() {
@@ -1339,58 +1337,10 @@ function initLandingCms(routes, onEnter) {
     }
   }
 
-  function renderTestimonials() {
-    const items = state.testimonials ?? [];
-    const countEl = $('#testimonials-count');
-    if (countEl) countEl.textContent = `${nf.format(items.length)} testimoni`;
-
-    const body = $('#testimonials-body');
-    if (body) {
-      body.innerHTML = items.length
-        ? items.map(t => `
-          <tr>
-            <td>
-              <p class="font-medium text-slate-900 dark:text-slate-100">${esc(t.name)}</p>
-              <p class="text-slate-600 dark:text-slate-400">${esc(t.role)}</p>
-            </td>
-            <td class="max-w-lg text-slate-800 dark:text-slate-200">&ldquo;${esc(t.quote)}&rdquo;</td>
-            <td class="whitespace-nowrap text-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-tm-edit="${esc(t.id)}">Ubah</button>
-              <button type="button" class="btn btn-ghost btn-sm text-danger-text" data-tm-delete="${esc(t.id)}">Hapus</button>
-            </td>
-          </tr>`).join('')
-        : '<tr><td colspan="3" class="text-slate-600 dark:text-slate-400">Belum ada testimoni. Tambahkan testimoni di sebelah kanan agar tampil di Beranda.</td></tr>';
-    }
-  }
-
-  function renderProjects() {
-    const items = state.projects ?? [];
-    const countEl = $('#projects-count');
-    if (countEl) countEl.textContent = `${nf.format(items.length)} proyek`;
-
-    const body = $('#projects-body');
-    if (body) {
-      body.innerHTML = items.length
-        ? items.map(p => `
-          <tr>
-            <td class="font-medium text-slate-900 dark:text-slate-100">${esc(p.name)}</td>
-            <td class="text-slate-700 dark:text-slate-300">${esc(p.category)}</td>
-            <td class="tabular-nums text-slate-700 dark:text-slate-300">${esc(p.year)}</td>
-            <td class="whitespace-nowrap text-right">
-              <button type="button" class="btn btn-ghost btn-sm" data-pj-edit="${esc(p.id)}">Ubah</button>
-              <button type="button" class="btn btn-ghost btn-sm text-danger-text" data-pj-delete="${esc(p.id)}">Hapus</button>
-            </td>
-          </tr>`).join('')
-        : '<tr><td colspan="4" class="text-slate-600 dark:text-slate-400">Belum ada proyek/website. Tambahkan proyek di sebelah kanan agar tampil di Beranda.</td></tr>';
-    }
-  }
-
   async function load() {
     try {
       state = await api(routes.landing);
       renderContactAndMessages();
-      renderTestimonials();
-      renderProjects();
     } catch (err) {
       toast(err.message);
     }
@@ -1430,147 +1380,7 @@ function initLandingCms(routes, onEnter) {
     }
   });
 
-  // ── Testimonials CRUD ──
-  const tmForm = $('#testimonial-form');
-  const tmCancel = $('#testimonial-form-cancel');
-  const tmTitle = $('#testimonial-form-title');
-  const tmError = $('#tm-error');
-
-  function resetTmForm() {
-    if (!tmForm) return;
-    tmForm.reset();
-    tmForm.elements.id.value = '';
-    tmTitle.textContent = 'Tambah testimoni';
-    tmCancel.hidden = true;
-    tmError.hidden = true;
-  }
-
-  tmCancel?.addEventListener('click', resetTmForm);
-
-  tmForm?.addEventListener('submit', async e => {
-    e.preventDefault();
-    tmError.hidden = true;
-    const body = Object.fromEntries(new FormData(tmForm));
-    if (!body.name.trim() || !body.role.trim() || !body.quote.trim()) {
-      tmError.textContent = 'Nama, jabatan/organisasi, dan kutipan testimoni wajib diisi.';
-      tmError.hidden = false;
-      return;
-    }
-    try {
-      const res = await api(routes.landingTestimonials, { method: 'POST', body });
-      state.testimonials = res.testimonials;
-      renderTestimonials();
-      resetTmForm();
-      toast(res.message);
-    } catch (ex) {
-      tmError.textContent = ex.message;
-      tmError.hidden = false;
-    }
-  });
-
-  $('#testimonials-body')?.addEventListener('click', async e => {
-    const edit = e.target.closest('[data-tm-edit]');
-    const del = e.target.closest('[data-tm-delete]');
-    const id = (edit ?? del)?.dataset.tmEdit ?? (edit ?? del)?.dataset.tmDelete;
-    const item = (state.testimonials ?? []).find(t => t.id === id);
-    if (!item) return;
-
-    if (edit && tmForm) {
-      tmForm.elements.id.value = item.id;
-      tmForm.elements.name.value = item.name;
-      tmForm.elements.role.value = item.role;
-      tmForm.elements.quote.value = item.quote;
-      tmTitle.textContent = `Ubah testimoni: ${item.name}`;
-      tmCancel.hidden = false;
-      tmError.hidden = true;
-      $('#testimonial-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      tmForm.elements.name.focus({ preventScroll: true });
-    } else if (del) {
-      if (!window.confirm(`Hapus testimoni dari "${item.name}"?`)) return;
-      try {
-        const res = await api(tmUrl(item.id), { method: 'DELETE' });
-        state.testimonials = res.testimonials;
-        renderTestimonials();
-        if (tmForm?.elements.id.value === item.id) resetTmForm();
-        toast(res.message);
-      } catch (ex) {
-        toast(ex.message);
-      }
-    }
-  });
-
-  // ── Projects CRUD ──
-  const pjForm = $('#project-form');
-  const pjCancel = $('#project-form-cancel');
-  const pjTitle = $('#project-form-title');
-  const pjError = $('#pj-error');
-
-  function resetPjForm() {
-    if (!pjForm) return;
-    pjForm.reset();
-    pjForm.elements.id.value = '';
-    pjTitle.textContent = 'Tambah proyek';
-    pjCancel.hidden = true;
-    pjError.hidden = true;
-  }
-
-  pjCancel?.addEventListener('click', resetPjForm);
-
-  pjForm?.addEventListener('submit', async e => {
-    e.preventDefault();
-    pjError.hidden = true;
-    const body = Object.fromEntries(new FormData(pjForm));
-    if (!body.name.trim() || !body.category.trim() || !body.year.trim()) {
-      pjError.textContent = 'Nama proyek, kategori, dan tahun wajib diisi.';
-      pjError.hidden = false;
-      return;
-    }
-    try {
-      const res = await api(routes.landingProjects, { method: 'POST', body });
-      state.projects = res.projects;
-      renderProjects();
-      resetPjForm();
-      toast(res.message);
-    } catch (ex) {
-      pjError.textContent = ex.message;
-      pjError.hidden = false;
-    }
-  });
-
-  $('#projects-body')?.addEventListener('click', async e => {
-    const edit = e.target.closest('[data-pj-edit]');
-    const del = e.target.closest('[data-pj-delete]');
-    const id = (edit ?? del)?.dataset.pjEdit ?? (edit ?? del)?.dataset.pjDelete;
-    const item = (state.projects ?? []).find(p => p.id === id);
-    if (!item) return;
-
-    if (edit && pjForm) {
-      pjForm.elements.id.value = item.id;
-      pjForm.elements.name.value = item.name;
-      pjForm.elements.category.value = item.category;
-      pjForm.elements.year.value = item.year;
-      pjForm.elements.icon.value = item.icon ?? 'globe';
-      pjTitle.textContent = `Ubah proyek: ${item.name}`;
-      pjCancel.hidden = false;
-      pjError.hidden = true;
-      $('#project-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      pjForm.elements.name.focus({ preventScroll: true });
-    } else if (del) {
-      if (!window.confirm(`Hapus proyek "${item.name}" dari daftar beranda?`)) return;
-      try {
-        const res = await api(pjUrl(item.id), { method: 'DELETE' });
-        state.projects = res.projects;
-        renderProjects();
-        if (pjForm?.elements.id.value === item.id) resetPjForm();
-        toast(res.message);
-      } catch (ex) {
-        toast(ex.message);
-      }
-    }
-  });
-
   onEnter['landing-contact'] = load;
-  onEnter['landing-testimonials'] = load;
 }
 
 // ═════════════════════════════ Login ═════════════════════════════

@@ -1,7 +1,7 @@
 // Halaman login: tampilan saja. Autentikasi tetap formulir POST biasa ke server.
-import { createIcons, Eye, EyeOff, CircleAlert } from 'lucide';
+import { createIcons, ArrowLeft, Eye, EyeOff, CircleAlert } from 'lucide';
 
-const ICONS = { Eye, EyeOff, CircleAlert };
+const ICONS = { ArrowLeft, Eye, EyeOff, CircleAlert };
 createIcons({ icons: ICONS });
 
 const FLAG = 'baru-login';

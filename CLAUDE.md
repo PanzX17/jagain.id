@@ -4,7 +4,7 @@
 >
 > **GAYA VISUAL SAAT INI: Forest Glass** (intro screen sekali per sesi, sidebar kaca yang bisa diciutkan, palet hijau/mint dengan latar gradasi).
 >
-> **Tree Submenu (selesai, lihat [`DESIGN_PLAN.md`](./DESIGN_PLAN.md)):** grup "Hubungkan website" (`#sites-keys`, `#sites-guide`, `#sites-reference`, semuanya di `docs.blade.php`), "Model AI" (`#model`, `#datasets`), dan "Kelola beranda" (`#landing-contact`, `#landing-testimonials`, di `landing.blade.php`). Hash lama `#docs` / `#connected-sites` dialihkan ke `#sites-keys` di `app.js`.
+> **Tree Submenu (selesai, lihat [`DESIGN_PLAN.md`](./DESIGN_PLAN.md)):** grup "Hubungkan website" (`#sites-keys`, `#sites-guide`, `#sites-reference`, semuanya di `docs.blade.php`), "Model AI" (`#model`, `#datasets`). "Kelola beranda" satu menu (`#landing-contact`, di `landing.blade.php`). Hash lama `#docs` / `#connected-sites` dialihkan ke `#sites-keys` di `app.js`.
 
 ## 1. Ringkasan
 
@@ -41,7 +41,7 @@ resources/snippets/*.txt                  # contoh middleware & deploy yang dita
 deploy/                                   # jagain-id.service (systemd) & nginx.conf
 resources/views/layouts/base.blade.php
 resources/views/auth/login.blade.php
-resources/views/landing.blade.php         # landing page publik (merender kontak, proyek & testimoni dari storage/app/landing.json)
+resources/views/landing.blade.php         # landing page publik (merender kontak dari storage/app/landing.json; layanan, cara pasang & FAQ ditulis di view)
 resources/views/dashboard.blade.php       # shell: sidebar, header, router hash
 resources/views/dashboard/{overview,inspect,logs,datasets,model,docs,landing,users}.blade.php
 tests/Feature/WafTest.php
@@ -49,11 +49,11 @@ tests/Feature/WafTest.php
 
 ## 3. Rute
 
-- **Publik**: `GET /` = landing page (`LandingController`, `landing.blade.php`, aset terpisah `resources/css/landing.css` + `resources/js/landing.js` tanpa Tailwind), `POST /contact` (throttle 5/menit, disimpan ke tabel `contact_messages`, tidak dikirim email). Kontak, testimoni, dan daftar proyek di halaman dibaca dari `storage/app/landing.json` (fallback ke `config/landing.php`).
+- **Publik**: `GET /` = landing page (`LandingController`, `landing.blade.php`, aset terpisah `resources/css/landing.css` + `resources/js/landing.js` tanpa Tailwind), `POST /contact` (throttle 5/menit, disimpan ke tabel `contact_messages`, tidak dikirim email). Kontak di halaman dibaca dari `storage/app/landing.json` (fallback ke `config/landing.php`). Bagian proyek & testimoni sudah dihapus, jangan dikembalikan; daftar layanan hanya yang didapat pelanggan, tanpa klaim berlebihan.
 - **Dashboard (session + CSRF, `auth`)**: `GET /dashboard`, `GET /app/health`, `GET /app/stats`, `POST /app/scan`, `POST /app/inspect`, `GET /app/logs`, `GET /app/logs/export`, `DELETE /app/logs`, `POST /app/users`, `PATCH /app/users/{user}`. Masing-masing dijaga `->can('<permission>')`.
 - **Dataset & pelatihan**: `GET|POST /app/datasets`, `POST|DELETE /app/datasets/{id}` (POST = update, bisa multipart), `GET /app/datasets/{id}/preview|download`, `GET|POST /app/training`.
 - **Website terhubung**: `GET|POST /app/api-clients`, `PATCH|DELETE /app/api-clients/{id}`.
-- **Kelola beranda (CMS, `landing.manage`)**: `GET /app/landing`, `PUT /app/landing/contact`, `POST /app/landing/testimonials`, `DELETE /app/landing/testimonials/{id}`, `POST /app/landing/projects`, `DELETE /app/landing/projects/{id}`, `DELETE /app/landing/messages/{message}`.
+- **Kelola beranda (CMS, `landing.manage`)**: `GET /app/landing`, `PUT /app/landing/contact`, `DELETE /app/landing/messages/{message}`.
 - **API publik untuk website lain**: `GET /api/v1/ping`, `POST /api/v1/scan`, `POST /api/v1/inspect-traffic`. Header `X-API-Key` = kunci per website (tabel `api_clients`) atau `WAF_API_KEY`. Tanpa kunci sama sekali hanya boleh saat `APP_ENV=local` dan belum ada website terdaftar. Rate limit `WAF_API_RATE` (default 600/menit) per website.
 
 Setiap hasil memiliki `engine`: `model` (Random Forest) atau `heuristic` (regex cadangan saat FastAPI mati). Keyakinan heuristik ditampilkan "n/a" karena bukan probabilitas.

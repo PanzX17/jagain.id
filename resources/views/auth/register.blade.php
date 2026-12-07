@@ -17,6 +17,7 @@
 
 @section('body')
 <main class="au">
+  <a href="{{ route('landing') }}" class="au-back"><i data-lucide="arrow-left" aria-hidden="true"></i>Kembali ke beranda</a>
   <div class="au-wrap">
     <div class="au-brand">
       @include('partials.jagain-logo', ['class' => 'au-logo'])

@@ -96,7 +96,7 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('info', 'Sesi Anda telah berakhir. Silakan login kembali.');
+        return redirect()->route('landing');
     }
 }
 

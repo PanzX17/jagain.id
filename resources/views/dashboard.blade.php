@@ -25,10 +25,7 @@
         ['id' => 'model', 'label' => 'Evaluasi & metrik', 'can' => 'model.view'],
         ['id' => 'datasets', 'label' => 'Dataset & pelatihan', 'can' => 'datasets.view'],
       ]],
-      ['id' => 'landing-cms', 'label' => 'Kelola beranda', 'icon' => 'house', 'can' => 'landing.manage', 'children' => [
-        ['id' => 'landing-contact', 'label' => 'Alamat, email & pesan', 'can' => 'landing.manage'],
-        ['id' => 'landing-testimonials', 'label' => 'Testimoni & proyek', 'can' => 'landing.manage'],
-      ]],
+      ['id' => 'landing-contact', 'label' => 'Kelola beranda', 'icon' => 'house', 'can' => 'landing.manage'],
       ['id' => 'sitescan', 'label' => 'Uji Keamanan Website', 'icon' => 'shield-check', 'can' => 'sitescan.run'],
       ['id' => 'users', 'label' => 'Pengguna & akses', 'icon' => 'users', 'can' => 'users.view'],
     ]],
@@ -76,10 +73,6 @@
     'monitor' => route('app.monitor'),
     'landing' => route('app.landing'),
     'landingContact' => route('app.landing.contact'),
-    'landingTestimonials' => route('app.landing.testimonials.store'),
-    'landingTestimonialItem' => str_replace('0000', '{id}', route('app.landing.testimonials.destroy', '0000')),
-    'landingProjects' => route('app.landing.projects.store'),
-    'landingProjectItem' => str_replace('0000', '{id}', route('app.landing.projects.destroy', '0000')),
     'landingMessageItem' => str_replace('0000', '{id}', route('app.landing.messages.destroy', '0000')),
   ];
 @endphp

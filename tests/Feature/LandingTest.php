@@ -26,6 +26,19 @@ class LandingTest extends TestCase
         $this->actingAs($user)->get('/')->assertOk()->assertSee(route('dashboard'), false);
     }
 
+    public function test_logout_goes_home_and_auth_pages_link_back(): void
+    {
+        $user = User::create([
+            'name' => 'Budi', 'email' => 'budi@test.local', 'password' => 'password123', 'role' => 'user', 'status' => 'active',
+        ]);
+        $this->actingAs($user)->post('/logout')->assertRedirect(route('landing'));
+        $this->assertGuest();
+
+        foreach (['/login', '/register'] as $page) {
+            $this->get($page)->assertOk()->assertSee('Kembali ke beranda');
+        }
+    }
+
     public function test_contact_message_is_stored(): void
     {
         $this->postJson('/contact', [

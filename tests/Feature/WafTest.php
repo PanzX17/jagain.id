@@ -170,39 +170,12 @@ class WafTest extends TestCase
                 'phone' => '+62 811-2233-4455',
             ])->assertOk()->assertJsonPath('contact.email', 'soc@jagain.id');
 
-            // Admin can add a testimonial
-            $tmRes = $this->actingAs($admin)->postJson('/app/landing/testimonials', [
-                'name' => 'Dr. Hendra Wijaya',
-                'role' => 'Kepala Puskom',
-                'quote' => 'jagain.id sangat membantu menyaring trafik SQLi.',
-            ])->assertOk();
-            $tmId = $tmRes->json('testimonials.0.id');
-            $this->assertNotEmpty($tmId);
-
-            // Admin can add a project
-            $pjRes = $this->actingAs($admin)->postJson('/app/landing/projects', [
-                'name' => 'Portal SIAKAD Kampus',
-                'category' => 'Sistem Akademik',
-                'year' => '2026',
-                'icon' => 'shield-check',
-            ])->assertOk();
-            $pjId = $pjRes->json('projects.0.id');
-            $this->assertNotEmpty($pjId);
-
-            // Public landing page displays updated contact, testimonial, and project
+            // Public landing page displays the updated contact
             $this->get('/')
                 ->assertOk()
                 ->assertSee('soc@jagain.id')
                 ->assertSee('Gedung Cyber Kampus, Pekanbaru')
-                ->assertSee('+62 811-2233-4455')
-                ->assertSee('Dr. Hendra Wijaya')
-                ->assertSee('Portal SIAKAD Kampus');
-
-            // Admin can delete testimonial and project
-            $this->actingAs($admin)->deleteJson("/app/landing/testimonials/{$tmId}")
-                ->assertOk()->assertJsonCount(0, 'testimonials');
-            $this->actingAs($admin)->deleteJson("/app/landing/projects/{$pjId}")
-                ->assertOk()->assertJsonCount(0, 'projects');
+                ->assertSee('+62 811-2233-4455');
         } finally {
             @unlink($tmpPath);
         }

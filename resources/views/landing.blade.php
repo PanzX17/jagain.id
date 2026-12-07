@@ -3,37 +3,32 @@
 @section('title', 'jagain.id · Web Application Firewall berbasis machine learning')
 
 @php
-  // The 12 services are real features of this app; the first 6 (featured) also appear in the Layanan grid.
+  // Hanya layanan yang benar-benar didapat pelanggan; fitur admin dan teknis tidak dipajang.
   $services = [
-    ['icon' => 'database', 'title' => 'Deteksi SQL Injection', 'desc' => 'UNION, bypass login, query sisipan.'],
-    ['icon' => 'code-xml', 'title' => 'Deteksi XSS', 'desc' => 'Skrip, event handler, URL javascript.'],
-    ['icon' => 'folder-tree', 'title' => 'Deteksi Path Traversal', 'desc' => 'Memblokir ../ dan berkas sistem.'],
-    ['icon' => 'plug', 'title' => 'Middleware siap pakai', 'desc' => 'Laravel, PHP, Express, dan Flask.'],
-    ['icon' => 'scroll-text', 'title' => 'Log forensik', 'desc' => 'Filter dan ekspor CSV per kejadian.'],
-    ['icon' => 'refresh-cw', 'title' => 'Latih ulang model', 'desc' => 'Tambah CSV, latih dari dashboard.'],
-    ['icon' => 'scan-search', 'title' => 'Inspeksi HTTP request', 'desc' => 'Path, query, dan body sekaligus.'],
-    ['icon' => 'life-buoy', 'title' => 'Cadangan heuristik', 'desc' => 'Regex cadangan saat model offline.'],
-    ['icon' => 'chart-column', 'title' => 'Ringkasan trafik', 'desc' => 'Grafik 7 hari dan jenis serangan.'],
-    ['icon' => 'key-round', 'title' => 'API key per website', 'desc' => 'Kunci per website, bisa dicabut.'],
-    ['icon' => 'upload', 'title' => 'Manajemen dataset', 'desc' => 'Unggah dan pratinjau data latih.'],
-    ['icon' => 'users', 'title' => 'Akses berbasis peran', 'desc' => 'Admin mengelola sistem, pengguna memantau website sendiri.'],
+    ['icon' => 'shield-check', 'title' => 'Perlindungan serangan web', 'desc' => 'Menolak SQL Injection, XSS, dan Path Traversal.'],
+    ['icon' => 'ban', 'title' => 'Blokir pengunjung', 'desc' => 'Otomatis saat serangan berulang, bisa juga diatur manual.'],
+    ['icon' => 'activity', 'title' => 'Pemantauan website', 'desc' => 'Kondisi website dan peringatan saat down atau diserang.'],
+    ['icon' => 'scroll-text', 'title' => 'Log forensik', 'desc' => 'Riwayat serangan dan pengunjung untuk setiap website.'],
   ];
   $nav = [
     ['id' => 'beranda', 'label' => 'Beranda', 'icon' => 'house'],
     ['id' => 'tentang', 'label' => 'Tentang', 'icon' => 'info'],
     ['id' => 'layanan', 'label' => 'Layanan', 'icon' => 'layout-grid', 'mega' => true],
-    ['id' => 'proyek', 'label' => 'Proyek', 'icon' => 'folder-kanban'],
+    ['id' => 'cara-pasang', 'label' => 'Cara pasang', 'icon' => 'plug'],
     ['id' => 'kontak', 'label' => 'Kontak', 'icon' => 'mail'],
   ];
-  // Default placeholders when no real projects have been added from the dashboard yet.
-  $placeholderProjects = [
-    ['thumb' => '#d6efe3', 'icon' => 'globe'],
-    ['thumb' => '#fbd9c8', 'icon' => 'shield-check'],
-    ['thumb' => '#cfe3f5', 'icon' => 'plug'],
-    ['thumb' => '#dcefc6', 'icon' => 'chart-column'],
+  $steps = [
+    ['title' => 'Buat akun', 'desc' => 'Daftar dengan email. Paket Free mencakup ' . config('waf.plans.free.sites') . ' website.'],
+    ['title' => 'Daftarkan website', 'desc' => 'Tambahkan website di dashboard, lalu salin API key-nya. Kunci hanya ditampilkan sekali.'],
+    ['title' => 'Pasang middleware', 'desc' => 'Tempel kode untuk Laravel, PHP, Express, atau Flask, lalu pantau hasilnya di dashboard.'],
   ];
-  $hasRealProjects = !empty($projects);
-  $hasRealTestimonials = !empty($testimonials);
+  $faqs = [
+    ['q' => 'Apa yang terjadi saat serangan terdeteksi?', 'a' => 'Request ditolak dan dicatat. Di form login, pengunjung hanya melihat pesan gagal masuk biasa. Serangan yang berulang membuat pengunjung diblokir.'],
+    ['q' => 'Apakah semua serangan pasti terdeteksi?', 'a' => 'Tidak. Pemeriksaan berfokus pada SQL Injection, XSS, dan Path Traversal, dan model bisa keliru. Kode aplikasi Anda tetap perlu ditulis dengan aman.'],
+    ['q' => 'Bagaimana kalau jagain.id sedang tidak bisa dihubungi?', 'a' => 'Middleware meneruskan request, jadi website Anda tetap berjalan, tetapi selama itu tidak diperiksa.'],
+    ['q' => 'Data apa yang dikirim ke jagain.id?', 'a' => 'Alamat halaman, query, isi form, alamat IP, dan jenis browser pengunjung. Kolom kata sandi dibuang oleh middleware sebelum dikirim.'],
+    ['q' => 'Siapa yang bisa melihat log website saya?', 'a' => 'Hanya akun Anda. Admin jagain.id melihat angka ringkasan seperti jumlah website dan request, bukan isi log Anda.'],
+  ];
   $s = $metrics['scores'] ?? null;
   $d = $metrics['dataset'] ?? null;
   $m = $metrics['model'] ?? null;
@@ -150,16 +145,13 @@
         @endforeach
         <li><a href="{{ $startUrl }}" class="lp-link" data-panel-close><i data-lucide="log-in" aria-hidden="true"></i>Mulai sekarang</a></li>
       </ul>
-      <p class="lp-panel-title">Layanan kami</p>
+      <p class="lp-panel-title">Layanan</p>
       <ul class="lp-mega">
         @foreach ($services as $svc)
           <li>
             <a href="#layanan" class="lp-mega-item" data-panel-close>
               <span class="lp-mega-icon" aria-hidden="true"><i data-lucide="{{ $svc['icon'] }}"></i></span>
-              <span class="lp-mega-text">
-                <span class="lp-mega-name">{{ $svc['title'] }}</span>
-                <span class="lp-mega-desc">{{ $svc['desc'] }}</span>
-              </span>
+              <span class="lp-mega-name">{{ $svc['title'] }}</span>
             </a>
           </li>
         @endforeach
@@ -176,10 +168,10 @@
     <div class="lp-glow lp-glow-orange" aria-hidden="true"></div>
     <div class="lp-wrap lp-hero-inner">
       <p class="lp-tag reveal"><span class="lp-tag-dot" aria-hidden="true"></span>Web Application Firewall berbasis machine learning</p>
-      <h1 id="hero-title" class="lp-h1 reveal">Hentikan serangan web <span class="lp-hl">sebelum menyentuh aplikasi Anda</span></h1>
+      <h1 id="hero-title" class="lp-h1 reveal">Saring serangan web <span class="lp-hl">sebelum diproses aplikasi Anda</span></h1>
       <p class="lp-lead reveal">
-        jagain.id memeriksa setiap request yang membawa input dengan model TF-IDF dan Random Forest,
-        lalu memblokir SQL Injection, XSS, dan Path Traversal secara otomatis.
+        jagain.id memeriksa request yang masuk ke website Anda dengan model TF-IDF dan Random Forest,
+        lalu menolak yang terdeteksi sebagai SQL Injection, XSS, atau Path Traversal.
       </p>
       <div class="lp-actions reveal">
         <a href="{{ $startUrl }}" class="lp-btn lp-btn-mint">Mulai sekarang <i data-lucide="arrow-right" aria-hidden="true"></i></a>
@@ -288,8 +280,8 @@
         </p>
         <ul class="lp-checks">
           <li class="reveal"><i data-lucide="check" aria-hidden="true"></i>Tetap berjalan dengan aturan heuristik saat model AI offline</li>
-          <li class="reveal"><i data-lucide="check" aria-hidden="true"></i>Log forensik lengkap untuk menelusuri setiap insiden</li>
-          <li class="reveal"><i data-lucide="check" aria-hidden="true"></i>Model bisa dilatih ulang dengan dataset Anda sendiri</li>
+          <li class="reveal"><i data-lucide="check" aria-hidden="true"></i>Setiap serangan tercatat dan bisa ditelusuri</li>
+          <li class="reveal"><i data-lucide="check" aria-hidden="true"></i>Website Anda tetap berjalan bila jagain.id tidak bisa dihubungi</li>
         </ul>
         <a href="#layanan" class="lp-btn lp-btn-green reveal">Lihat layanan <i data-lucide="arrow-right" aria-hidden="true"></i></a>
       </div>
@@ -301,11 +293,10 @@
     <div class="lp-wrap">
       <div class="lp-head">
         <p class="lp-eyebrow reveal">Layanan</p>
-        <h2 id="services-title" class="lp-h2 reveal">Semua yang dibutuhkan untuk menjaga input pengguna</h2>
-        <p class="lp-text reveal">Enam kemampuan utama. Daftar lengkapnya ada di menu Layanan di atas.</p>
+        <h2 id="services-title" class="lp-h2 reveal">Yang Anda dapat untuk setiap website</h2>
       </div>
-      <ul class="lp-grid lp-grid-3">
-        @foreach (array_slice($services, 0, 6) as $svc)
+      <ul class="lp-grid lp-grid-4 lp-services">
+        @foreach ($services as $svc)
           <li class="lp-card lp-card-lift reveal">
             <span class="lp-icon-box" aria-hidden="true"><i data-lucide="{{ $svc['icon'] }}"></i></span>
             <h3 class="lp-h3">{{ $svc['title'] }}</h3>
@@ -316,73 +307,38 @@
     </div>
   </section>
 
-  {{-- ═══ 4. Proyek ═══ --}}
-  <section id="proyek" class="lp-section" aria-labelledby="projects-title">
+  {{-- ═══ 4. Cara pasang ═══ --}}
+  <section id="cara-pasang" class="lp-section" aria-labelledby="steps-title">
     <div class="lp-wrap">
       <div class="lp-head">
-        <p class="lp-eyebrow reveal">Proyek</p>
-        <h2 id="projects-title" class="lp-h2 reveal">Website yang dilindungi jagain.id</h2>
-        <p class="lp-text reveal">
-          @if ($hasRealProjects)
-            Daftar website dan aplikasi yang diproteksi oleh middleware jagain.id.
-          @else
-            Bagian ini masih berisi contoh. Kelola daftar proyek dari menu Kelola beranda di dashboard.
-          @endif
-        </p>
+        <p class="lp-eyebrow reveal">Cara pasang</p>
+        <h2 id="steps-title" class="lp-h2 reveal">Tiga langkah sampai website terpantau</h2>
       </div>
-      <ul class="lp-grid lp-grid-4">
-        @if ($hasRealProjects)
-          @foreach ($projects as $p)
-            <li class="lp-card lp-card-lift lp-project reveal">
-              <div class="lp-thumb" style="--thumb: {{ $p['thumb'] ?? '#d6efe3' }}" aria-hidden="true"><i data-lucide="{{ $p['icon'] ?? 'globe' }}"></i></div>
-              <div class="lp-project-body">
-                <h3 class="lp-h3">{{ $p['name'] }}</h3>
-                <p class="lp-text-sm">{{ $p['category'] }} · {{ $p['year'] }}</p>
-              </div>
-            </li>
-          @endforeach
-        @else
-          @foreach ($placeholderProjects as $i => $p)
-            <li class="lp-card lp-card-lift lp-project reveal">
-              <div class="lp-thumb" style="--thumb: {{ $p['thumb'] }}" aria-hidden="true"><i data-lucide="{{ $p['icon'] }}"></i></div>
-              <div class="lp-project-body">
-                <span class="lp-ph">Contoh</span>
-                <h3 class="lp-h3">[Nama proyek {{ $i + 1 }}]</h3>
-                <p class="lp-text-sm">[Kategori] · [Tahun]</p>
-              </div>
-            </li>
-          @endforeach
-        @endif
-      </ul>
+      <ol class="lp-grid lp-grid-3">
+        @foreach ($steps as $i => $step)
+          <li class="lp-card reveal">
+            <span class="lp-icon-box lp-step-num" aria-hidden="true">{{ $i + 1 }}</span>
+            <h3 class="lp-h3">{{ $step['title'] }}</h3>
+            <p class="lp-text-sm">{{ $step['desc'] }}</p>
+          </li>
+        @endforeach
+      </ol>
     </div>
   </section>
 
-  {{-- ═══ 5. Testimoni ═══ --}}
-  <section class="lp-section" aria-labelledby="testimonial-title">
-    <div class="lp-wrap">
-      <h2 id="testimonial-title" class="lp-sr">Testimoni</h2>
-      @if ($hasRealTestimonials)
-        <div class="lp-grid {{ count($testimonials) > 1 ? 'lp-grid-2' : '' }}">
-          @foreach ($testimonials as $t)
-            <figure class="lp-quote reveal">
-              <i data-lucide="quote" class="lp-quote-icon" aria-hidden="true"></i>
-              <blockquote>
-                <p>{{ $t['quote'] }}</p>
-              </blockquote>
-              <figcaption><strong>{{ $t['name'] }}</strong><span>{{ $t['role'] }}</span></figcaption>
-            </figure>
-          @endforeach
-        </div>
-      @else
-        <figure class="lp-quote reveal">
-          <i data-lucide="quote" class="lp-quote-icon" aria-hidden="true"></i>
-          <span class="lp-ph lp-ph-dark">Contoh testimoni</span>
-          <blockquote>
-            <p>[Tulis testimoni nyata dari pengguna jagain.id lewat menu Kelola beranda di dashboard.]</p>
-          </blockquote>
-          <figcaption><strong>[Nama]</strong><span>[Jabatan, Organisasi]</span></figcaption>
-        </figure>
-      @endif
+  {{-- ═══ 5. Pertanyaan umum ═══ --}}
+  <section class="lp-section" aria-labelledby="faq-title">
+    <div class="lp-wrap lp-faq">
+      <div class="lp-head">
+        <p class="lp-eyebrow reveal">Pertanyaan umum</p>
+        <h2 id="faq-title" class="lp-h2 reveal">Sebelum Anda memasang</h2>
+      </div>
+      @foreach ($faqs as $faq)
+        <details class="lp-card lp-faq-item reveal">
+          <summary>{{ $faq['q'] }}</summary>
+          <p class="lp-text-sm">{{ $faq['a'] }}</p>
+        </details>
+      @endforeach
     </div>
   </section>
 
@@ -446,8 +402,8 @@
   {{-- ═══ 7. CTA band ═══ --}}
   <section class="lp-band" aria-labelledby="band-title">
     <div class="lp-wrap lp-band-inner reveal">
-      <h2 id="band-title" class="lp-h2">Siap melindungi website Anda?</h2>
-      <p>Masuk ke dashboard untuk membuat API key dan memasang middleware dalam beberapa menit.</p>
+      <h2 id="band-title" class="lp-h2">Hubungkan website pertama Anda</h2>
+      <p>Masuk ke dashboard untuk membuat API key dan memasang middleware.</p>
       <a href="{{ $startUrl }}" class="lp-btn lp-btn-mint">Mulai sekarang <i data-lucide="arrow-right" aria-hidden="true"></i></a>
     </div>
   </section>

@@ -85,10 +85,6 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/landing', [LandingController::class, 'show'])->name('landing')->can('landing.manage');
         Route::put('/landing/contact', [LandingController::class, 'updateContact'])->name('landing.contact')->can('landing.manage');
-        Route::post('/landing/testimonials', [LandingController::class, 'storeTestimonial'])->name('landing.testimonials.store')->can('landing.manage');
-        Route::delete('/landing/testimonials/{id}', [LandingController::class, 'destroyTestimonial'])->name('landing.testimonials.destroy')->can('landing.manage');
-        Route::post('/landing/projects', [LandingController::class, 'storeProject'])->name('landing.projects.store')->can('landing.manage');
-        Route::delete('/landing/projects/{id}', [LandingController::class, 'destroyProject'])->name('landing.projects.destroy')->can('landing.manage');
         Route::delete('/landing/messages/{message}', [LandingController::class, 'destroyMessage'])->name('landing.messages.destroy')->can('landing.manage');
     });
 });

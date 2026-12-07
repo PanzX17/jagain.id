@@ -2,15 +2,15 @@ import './intro.js';
 import './sim.js';
 import {
   createIcons,
-  House, Info, LayoutGrid, FolderKanban, Mail, ChevronDown, Menu, X, ArrowRight, Check, Quote, MapPin, Send, LogIn,
-  Database, CodeXml, FolderTree, Plug, ScrollText, RefreshCw, ScanSearch, LifeBuoy, ChartColumn, KeyRound, Upload, Users,
+  House, Info, LayoutGrid, Mail, ChevronDown, Menu, X, ArrowRight, Check, MapPin, Send, LogIn,
+  Plug, ScrollText, Ban, Activity,
   Globe, ShieldCheck, Pause, Play, Monitor, Server, Cpu,
 } from 'lucide';
 
 createIcons({
   icons: {
-    House, Info, LayoutGrid, FolderKanban, Mail, ChevronDown, Menu, X, ArrowRight, Check, Quote, MapPin, Send, LogIn,
-    Database, CodeXml, FolderTree, Plug, ScrollText, RefreshCw, ScanSearch, LifeBuoy, ChartColumn, KeyRound, Upload, Users,
+    House, Info, LayoutGrid, Mail, ChevronDown, Menu, X, ArrowRight, Check, MapPin, Send, LogIn,
+    Plug, ScrollText, Ban, Activity,
     Globe, ShieldCheck, Pause, Play, Monitor, Server, Cpu,
   },
 });
@@ -69,7 +69,7 @@ function setActive(id) {
 const spy = new IntersectionObserver(entries => {
   entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id); });
 }, { rootMargin: '-45% 0px -50% 0px' });
-['beranda', 'tentang', 'layanan', 'proyek', 'kontak'].forEach(id => { const el = document.getElementById(id); if (el) spy.observe(el); });
+['beranda', 'tentang', 'layanan', 'cara-pasang', 'kontak'].forEach(id => { const el = document.getElementById(id); if (el) spy.observe(el); });
 setActive('beranda');
 
 // ═══════════ Count-up (hero stats) ═══════════

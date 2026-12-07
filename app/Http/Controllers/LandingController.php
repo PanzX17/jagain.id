@@ -5,13 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\ContactMessage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class LandingController extends Controller
 {
-    private const ICONS = ['globe', 'shield-check', 'plug', 'chart-column', 'database', 'code-xml'];
-    private const THUMBS = ['#d6efe3', '#fbd9c8', '#cfe3f5', '#dcefc6'];
-
     /**
      * Read persisted landing content from JSON storage, falling back to config('landing').
      */
@@ -26,8 +22,6 @@ class LandingController extends Controller
                 'location' => (string) ($stored['contact']['location'] ?? config('landing.location', '')),
                 'phone' => (string) ($stored['contact']['phone'] ?? config('landing.phone', '')),
             ],
-            'testimonials' => array_values($stored['testimonials'] ?? []),
-            'projects' => array_values($stored['projects'] ?? []),
         ];
     }
 
@@ -51,8 +45,6 @@ class LandingController extends Controller
         return view('landing', [
             'metrics' => $metrics,
             'contact' => $content['contact'],
-            'testimonials' => $content['testimonials'],
-            'projects' => $content['projects'],
         ]);
     }
 
@@ -64,8 +56,6 @@ class LandingController extends Controller
 
         return response()->json([
             'contact' => $content['contact'],
-            'testimonials' => $content['testimonials'],
-            'projects' => $content['projects'],
             'messages' => ContactMessage::latest('id')->limit(100)->get()->map(fn (ContactMessage $m) => [
                 'id' => $m->id,
                 'name' => $m->name,
@@ -98,124 +88,6 @@ class LandingController extends Controller
         return response()->json([
             'message' => 'Kontak & alamat beranda disimpan.',
             'contact' => $content['contact'],
-        ]);
-    }
-
-    public function storeTestimonial(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'id' => ['nullable', 'string', 'max:40'],
-            'quote' => ['required', 'string', 'min:10', 'max:600'],
-            'name' => ['required', 'string', 'max:100'],
-            'role' => ['required', 'string', 'max:120'],
-        ], [
-            'quote.required' => 'Isi kutipan testimoni.',
-            'quote.min' => 'Testimoni minimal 10 karakter.',
-            'name.required' => 'Isi nama pemberi testimoni.',
-            'role.required' => 'Isi jabatan atau organisasi.',
-        ]);
-
-        $content = self::loadContent();
-        $item = [
-            'id' => !empty($data['id']) ? $data['id'] : 't_' . Str::lower(Str::random(10)),
-            'quote' => trim($data['quote']),
-            'name' => trim($data['name']),
-            'role' => trim($data['role']),
-        ];
-
-        $updated = false;
-        foreach ($content['testimonials'] as $i => $existing) {
-            if (($existing['id'] ?? '') === $item['id']) {
-                $content['testimonials'][$i] = $item;
-                $updated = true;
-                break;
-            }
-        }
-        if (!$updated) {
-            $content['testimonials'][] = $item;
-        }
-        $this->saveContent($content);
-
-        return response()->json([
-            'message' => 'Testimoni disimpan.',
-            'data' => $item,
-            'testimonials' => $content['testimonials'],
-        ]);
-    }
-
-    public function destroyTestimonial(string $id): JsonResponse
-    {
-        $content = self::loadContent();
-        $content['testimonials'] = array_values(array_filter(
-            $content['testimonials'],
-            fn ($t) => ($t['id'] ?? '') !== $id
-        ));
-        $this->saveContent($content);
-
-        return response()->json([
-            'message' => 'Testimoni dihapus.',
-            'testimonials' => $content['testimonials'],
-        ]);
-    }
-
-    public function storeProject(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'id' => ['nullable', 'string', 'max:40'],
-            'name' => ['required', 'string', 'max:120'],
-            'category' => ['required', 'string', 'max:100'],
-            'year' => ['required', 'string', 'max:20'],
-            'icon' => ['nullable', 'string', 'in:' . implode(',', self::ICONS)],
-        ], [
-            'name.required' => 'Isi nama proyek atau website.',
-            'category.required' => 'Isi kategori proyek.',
-            'year.required' => 'Isi tahun proyek.',
-        ]);
-
-        $content = self::loadContent();
-        $idx = count($content['projects']);
-        $item = [
-            'id' => !empty($data['id']) ? $data['id'] : 'p_' . Str::lower(Str::random(10)),
-            'name' => trim($data['name']),
-            'category' => trim($data['category']),
-            'year' => trim($data['year']),
-            'icon' => $data['icon'] ?? self::ICONS[$idx % count(self::ICONS)],
-            'thumb' => self::THUMBS[$idx % count(self::THUMBS)],
-        ];
-
-        $updated = false;
-        foreach ($content['projects'] as $i => $existing) {
-            if (($existing['id'] ?? '') === $item['id']) {
-                $item['thumb'] = $existing['thumb'] ?? $item['thumb'];
-                $content['projects'][$i] = $item;
-                $updated = true;
-                break;
-            }
-        }
-        if (!$updated) {
-            $content['projects'][] = $item;
-        }
-        $this->saveContent($content);
-
-        return response()->json([
-            'message' => 'Proyek disimpan.',
-            'data' => $item,
-            'projects' => $content['projects'],
-        ]);
-    }
-
-    public function destroyProject(string $id): JsonResponse
-    {
-        $content = self::loadContent();
-        $content['projects'] = array_values(array_filter(
-            $content['projects'],
-            fn ($p) => ($p['id'] ?? '') !== $id
-        ));
-        $this->saveContent($content);
-
-        return response()->json([
-            'message' => 'Proyek dihapus.',
-            'projects' => $content['projects'],
         ]);
     }
 
