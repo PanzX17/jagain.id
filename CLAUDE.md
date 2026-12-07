@@ -62,7 +62,16 @@ Setiap hasil memiliki `engine`: `model` (Random Forest) atau `heuristic` (regex 
 
 Hanya dua peran: `admin` (semua fitur) dan `user` (Dashboard, Log forensik, Hubungkan website). Pendaftaran terbuka di `/register` selalu membuat `user`. Didefinisikan di `config/waf.php` → `permissions`; menu, tombol, rute, dan matriks "Pengguna & akses" membaca array ini.
 
-**Isolasi data (jangan dilonggarkan):** `user` hanya melihat website, API key, dan log miliknya (`ScanHistory::visibleTo`, `ApiClientController::authorizeOwner`), batas website mengikuti paket di `config/waf.php` → `plans` dan berlaku langsung saat paket diganti (`ApiClient::enforcePlan`: kelebihan dimatikan + `plan_locked`, dipulihkan saat naik paket). Label paket tampil di samping profil sidebar. Akun yang dinonaktifkan ikut mematikan API key miliknya. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
+**Isolasi data (jangan dilonggarkan):** setiap akun, **termasuk admin**, hanya melihat website, API key, log, pengunjung, dan blokir miliknya (`ScanHistory::visibleTo`, `ApiClient::ownedBy`/`isOwnedBy`; milik orang lain = 404). Log tanpa pemilik (kunci global, data contoh) dan website tanpa pemilik dikelola admin. "Hapus semua log" hanya menghapus milik sendiri. Admin mengelola pelanggan lewat angka agregat saja (website terpakai, total request, aktivitas, paket, status). Batas website mengikuti paket di `config/waf.php` → `plans` dan berlaku langsung saat paket diganti (`ApiClient::enforcePlan`). Akun yang dinonaktifkan ikut mematikan API key miliknya. Admin tidak bisa mengubah peran/menonaktifkan dirinya sendiri.
+
+## Pemantauan & blokir pengunjung
+
+- Middleware website mengirim `track`, `device_id` (cookie `jagain_device`), `user_agent`, `owner_token` ke `/api/v1/inspect-traffic`; bila balasan berisi `page`, website menampilkannya dengan `page_status`. Tanpa `track`, perilaku lama (tanpa blokir).
+- `app/Services/VisitorGuard.php`: serangan >= `block_after`/10 menit atau login >= `login_limit`/5 menit -> blokir 30 menit, mengulang dalam 7 hari -> tetap; > `rate_limit`/menit -> dibatasi 10 menit. Ambang diatur per website. Blokir default per perangkat (bukan seluruh IP, karena NAT). Perangkat pemilik (link `?jagain_owner=`) tidak pernah diblokir.
+- Halaman blokir bergaya terminal yang meledek: `resources/views/blockpage.blade.php` (tanpa aset eksternal).
+- UI: pilihan website + tab "Pengunjung & blokir" di Log forensik, kartu kondisi website di Dashboard, pop-up peringatan (`resources/js/monitor.js`, `SiteMonitorController`).
+- Status down butuh penjadwal: `php artisan schedule:work` (lokal) atau cron `* * * * * php artisan schedule:run` (server). Docker sudah menjalankannya di `deploy/docker/start.sh`.
+- Halaman `login`/`dashboard` jagain.id sendiri tidak pernah kena blokir pengunjung.
 
 **Uji Keamanan Website** (admin): riwayat disimpan per akun dan satu baris per domain; memindai domain yang sama lagi memperbarui baris itu (`scan_count`, `previous_summary`). **Langganan hanya simulasi** (`PlanController`): jangan menambah kolom kartu, rekening, atau QRIS; selalu tampilkan keterangan simulasi. **Login Google** (`GoogleAuthController`, Socialite) aktif bila `GOOGLE_CLIENT_ID`/`SECRET` terisi; admin tidak bisa masuk lewat Google.
 
@@ -85,7 +94,8 @@ php artisan migrate --seed            # pertama kali; seeder membuat 2 akun demo
 npm run build                         # atau `npm run dev` saat mengembangkan
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 5000
 php artisan serve --port 8000
-php artisan test                      # 85 test (dataset & folder training memakai storage/framework/testing)
+php artisan schedule:work             # cek kondisi website tiap menit
+php artisan test                      # 94 test (dataset & folder training memakai storage/framework/testing)
 python backend/evaluate.py            # hitung ulang models/metrics.json
 ```
 

@@ -13,6 +13,7 @@ class ScanHistory extends Model
 
     protected $fillable = [
         'ip_address',
+        'device_id',
         'endpoint',
         'method',
         'payload',
@@ -35,17 +36,18 @@ class ScanHistory extends Model
     }
 
     /**
-     * Admin melihat semua log; Pengguna hanya log dari website miliknya.
+     * Setiap akun hanya melihat log miliknya, admin juga. Log tanpa pemilik (kunci global
+     * WAF_API_KEY, data contoh) milik operator, jadi ikut terlihat oleh admin.
      */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        if ($user->isAdmin()) {
-            return $query;
-        }
-
-        return $query->where(fn (Builder $w) => $w
-            ->where('user_id', $user->id)
-            ->orWhereIn('api_client_id', ApiClient::where('created_by', $user->id)->select('id')));
+        return $query->where(function (Builder $w) use ($user) {
+            $w->where('user_id', $user->id)
+                ->orWhereIn('api_client_id', ApiClient::ownedBy($user)->select('id'));
+            if ($user->isAdmin()) {
+                $w->orWhere(fn (Builder $o) => $o->whereNull('user_id')->whereNull('api_client_id'));
+            }
+        });
     }
 
     public function user(): BelongsTo
@@ -64,6 +66,7 @@ class ScanHistory extends Model
             'id' => $this->id,
             'created_at' => $this->created_at?->toIso8601String(),
             'ip_address' => $this->ip_address,
+            'device_id' => $this->device_id,
             'endpoint' => $this->endpoint,
             'method' => $this->method,
             'payload' => $this->payload,

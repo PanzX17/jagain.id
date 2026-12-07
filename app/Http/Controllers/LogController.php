@@ -59,10 +59,10 @@ class LogController extends Controller
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function clear(): JsonResponse
+    /** Hanya log milik sendiri; log pelanggan tidak ikut terhapus. */
+    public function clear(Request $request): JsonResponse
     {
-        $deleted = ScanHistory::count();
-        ScanHistory::query()->delete();
+        $deleted = ScanHistory::visibleTo($request->user())->delete();
 
         return response()->json(['status' => 'success', 'deleted' => $deleted]);
     }
@@ -73,7 +73,11 @@ class LogController extends Controller
         $type = (string) $request->query('type', '');
         $action = (string) $request->query('action', '');
 
+        $site = (string) $request->query('site', '');
+
         return ScanHistory::visibleTo($request->user())
+            ->when(ctype_digit($site), fn (Builder $b) => $b->where('api_client_id', (int) $site))
+            ->when($site === 'none', fn (Builder $b) => $b->whereNull('api_client_id'))
             ->when($q !== '', fn (Builder $b) => $b->where(function (Builder $w) use ($q) {
                 $like = '%' . addcslashes($q, '%_\\') . '%';
                 $w->where('payload', 'like', $like)

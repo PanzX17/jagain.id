@@ -11,7 +11,7 @@ class ApiClientController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $clients = ApiClient::when(!$user->isAdmin(), fn ($q) => $q->where('created_by', $user->id))->orderBy('id')->get();
+        $clients = ApiClient::ownedBy($user)->orderBy('id')->get();
 
         return response()->json(['data' => $clients->map->toApiArray(), 'meta' => $this->quota($user)]);
     }
@@ -51,15 +51,18 @@ class ApiClientController extends Controller
     public function update(Request $request, ApiClient $client): JsonResponse
     {
         $this->authorizeOwner($request, $client);
-        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        $data = $request->validate([
+            'enabled' => ['required_without:domain', 'boolean'],
+            'domain' => ['nullable', 'string', 'max:190'],
+        ]);
         $user = $request->user();
-        if ($data['enabled'] && !$client->enabled && !$user->isAdmin()) {
+        if (($data['enabled'] ?? false) && !$client->enabled && !$user->isAdmin()) {
             $limit = $user->planInfo()['sites'];
             if (ApiClient::where('created_by', $user->id)->where('enabled', true)->count() >= $limit) {
                 return response()->json(['status' => 'error', 'message' => "Paket {$user->planInfo()['label']} hanya boleh mengaktifkan {$limit} website. Nonaktifkan yang lain atau naikkan paket."], 422);
             }
         }
-        $client->update($data + ['plan_locked' => false]);
+        $client->update(array_key_exists('enabled', $data) ? $data + ['plan_locked' => false] : $data);
 
         return response()->json(['status' => 'success', 'data' => $client->toApiArray()]);
     }
@@ -73,10 +76,10 @@ class ApiClientController extends Controller
     }
 
     /**
-     * 404 (bukan 403) supaya Pengguna tidak bisa menebak website milik orang lain.
+     * 404 (bukan 403) supaya akun lain (termasuk admin) tidak bisa menebak website milik orang lain.
      */
     private function authorizeOwner(Request $request, ApiClient $client): void
     {
-        abort_unless($request->user()->isAdmin() || $client->created_by === $request->user()->id, 404);
+        abort_unless($client->isOwnedBy($request->user()), 404);
     }
 }

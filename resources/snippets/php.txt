@@ -3,7 +3,7 @@
  * jagain-waf.php — untuk PHP native & WordPress.
  *
  * PHP native : require __DIR__ . '/jagain-waf.php';  di baris PALING ATAS index.php
- *              (atau setiap file .php yang menerima input).
+ *              (atau setiap file .php yang diakses pengunjung).
  * WordPress  : simpan sebagai wp-content/mu-plugins/jagain-waf.php (folder mu-plugins
  *              dibuat manual). Plugin di folder ini otomatis aktif dan tidak bisa dimatikan
  *              dari halaman admin.
@@ -12,26 +12,37 @@
     $jagainUrl = getenv('JAGAIN_URL') ?: '__JAGAIN_URL__';
     $apiKey      = getenv('JAGAIN_API_KEY') ?: 'ISI_API_KEY_WEBSITE_ANDA';
 
-    $query = $_SERVER['QUERY_STRING'] ?? '';
+    $query = trim(preg_replace('/(^|&)jagain_owner=[^&]*/', '', $_SERVER['QUERY_STRING'] ?? ''), '&');
     $post  = $_POST;
     foreach (['password', 'pass', 'pwd', 'password_confirmation'] as $field) {
         unset($post[$field]); // jangan kirim kata sandi ke WAF
     }
-    $raw  = $post ? '' : (string) file_get_contents('php://input');
+    $raw  = $_POST ? '' : (string) file_get_contents('php://input');
     $body = $post ? http_build_query($post) : $raw;
 
-    if ($query === '' && $body === '') {
-        return; // tidak ada input untuk diperiksa
+    // Cookie pengenal perangkat, supaya yang diblokir hanya pelaku, bukan semua pengguna satu Wi-Fi.
+    $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    $options = ['expires' => time() + 31536000, 'path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax'];
+    $device = (string) ($_COOKIE['jagain_device'] ?? '');
+    if ($device === '') {
+        setcookie('jagain_device', bin2hex(random_bytes(16)), $options);
+    }
+    $owner = (string) ($_GET['jagain_owner'] ?? $_COOKIE['jagain_owner'] ?? '');
+    if (isset($_GET['jagain_owner'])) {
+        setcookie('jagain_owner', $owner, $options);
     }
 
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $payload = json_encode([
-        'url'          => $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . strtok($_SERVER['REQUEST_URI'] ?? '/', '?'),
+        'url'          => ($secure ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . strtok($_SERVER['REQUEST_URI'] ?? '/', '?'),
         'method'       => $_SERVER['REQUEST_METHOD'] ?? 'GET',
         'query_params' => $query,
         'body'         => $body,
         'ip_address'   => $_SERVER['REMOTE_ADDR'] ?? '',
-    ]);
+        'track'        => true,
+        'device_id'    => $device,
+        'user_agent'   => substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 500),
+        'owner_token'  => $owner,
+    ], JSON_INVALID_UTF8_SUBSTITUTE);
 
     $ch = curl_init(rtrim($jagainUrl, '/') . '/api/v1/inspect-traffic');
     curl_setopt_array($ch, [
@@ -47,9 +58,10 @@
     curl_close($ch);
 
     $verdict = $status === 200 ? json_decode((string) $response, true) : null;
-    if (($verdict['action'] ?? '') === 'BLOCKED') {
-        http_response_code(403);
-        exit('Permintaan diblokir. Kode insiden: #' . (int) ($verdict['log_id'] ?? 0));
+    if (!empty($verdict['page'])) { // halaman blokir/peringatan dari jagain.id
+        http_response_code((int) ($verdict['page_status'] ?? 403));
+        header('Content-Type: text/html; charset=UTF-8');
+        exit($verdict['page']);
     }
     // Gagal terhubung ke WAF: request tetap diteruskan (fail-open).
 })();

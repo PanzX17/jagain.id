@@ -73,6 +73,7 @@
     'clientItem' => str_replace('0000', '{id}', route('app.clients.update', '0000')),
     'sitescans' => route('app.sitescans'),
     'sitescanItem' => str_replace('0000', '{id}', route('app.sitescans.show', '0000')),
+    'monitor' => route('app.monitor'),
     'landing' => route('app.landing'),
     'landingContact' => route('app.landing.contact'),
     'landingTestimonials' => route('app.landing.testimonials.store'),
@@ -279,6 +280,33 @@
     </main>
   </div>
 </div>
+
+<div id="alert-stack" class="alert-stack" aria-live="assertive"></div>
+
+<dialog id="block-dialog" class="card m-auto w-[min(30rem,92vw)] p-0 text-slate-900 dark:text-slate-100 backdrop:bg-black/50" aria-labelledby="block-title">
+  <form id="block-form" class="card-body space-y-4">
+    <h3 id="block-title" class="card-title">Tindak <span id="block-ip" class="font-mono"></span></h3>
+    <input type="hidden" name="ip_address">
+    <fieldset class="space-y-1.5">
+      <legend class="field-label">Tindakan</legend>
+      <label class="flex gap-2"><input type="radio" name="action" value="warn" checked> Peringatkan (tampil sekali, masih bisa lanjut)</label>
+      <label class="flex gap-2"><input type="radio" name="action" value="temp:30"> Blokir 30 menit</label>
+      <label class="flex gap-2"><input type="radio" name="action" value="temp:60"> Blokir 1 jam</label>
+      <label class="flex gap-2"><input type="radio" name="action" value="temp:1440"> Blokir 24 jam</label>
+      <label class="flex gap-2"><input type="radio" name="action" value="permanent"> Blokir tetap (sampai dibuka)</label>
+    </fieldset>
+    <fieldset class="space-y-1.5">
+      <legend class="field-label">Sasaran</legend>
+      <label class="flex gap-2"><input type="radio" name="scope" value="device" checked> Perangkat ini saja (<span id="block-device" class="font-mono"></span>)</label>
+      <label class="flex gap-2"><input type="radio" name="scope" value="ip"> Seluruh IP (semua pengguna jaringan itu)</label>
+      <label class="flex gap-2"><input type="checkbox" name="all_sites" value="1"> Terapkan di semua website saya</label>
+    </fieldset>
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Batal</button>
+      <button type="submit" class="btn btn-primary">Terapkan</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="sb-tip" class="sb-tip" role="tooltip" hidden></div>
 <div id="toast" role="status" aria-live="polite"

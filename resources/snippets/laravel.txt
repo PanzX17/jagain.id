@@ -16,13 +16,26 @@ class JagainWaf
 
     public function handle(Request $request, Closure $next)
     {
-        $query = $request->getQueryString() ?? '';
+        $query = trim(preg_replace('/(^|&)jagain_owner=[^&]*/', '', $request->getQueryString() ?? ''), '&');
         $body = Arr::except($request->isJson() ? $request->json()->all() : $request->post(), self::SENSITIVE);
 
-        // Request tanpa input (halaman biasa, file statis) tidak perlu diperiksa.
-        if ($query === '' && $body === []) {
-            return $next($request);
+        // Cookie pengenal perangkat, supaya yang diblokir hanya pelaku, bukan semua pengguna satu Wi-Fi.
+        $device = (string) $request->cookies->get('jagain_device', '');
+        $owner = (string) ($request->query('jagain_owner') ?: $request->cookies->get('jagain_owner', ''));
+        $cookies = [];
+        if ($device === '') {
+            $cookies['jagain_device'] = bin2hex(random_bytes(16));
         }
+        if ($request->query('jagain_owner')) {
+            $cookies['jagain_owner'] = $owner;
+        }
+        $remember = function ($response) use ($request, $cookies) {
+            foreach ($cookies as $name => $value) {
+                $response->headers->setCookie(cookie($name, $value, 525600, '/', null, $request->isSecure(), true, false, 'lax'));
+            }
+
+            return $response;
+        };
 
         try {
             $verdict = Http::timeout(2)->connectTimeout(1)->acceptJson()
@@ -31,18 +44,23 @@ class JagainWaf
                     'url'          => $request->url(),
                     'method'       => $request->method(),
                     'query_params' => $query,
-                    'body'         => json_encode($body),
+                    'body'         => $body ? json_encode($body) : '',
                     'ip_address'   => $request->ip(),
+                    'track'        => true,
+                    'device_id'    => $device,
+                    'user_agent'   => substr((string) $request->userAgent(), 0, 500),
+                    'owner_token'  => $owner,
                 ]);
 
-            if ($verdict->successful() && $verdict->json('action') === 'BLOCKED') {
-                abort(403, 'Permintaan diblokir. Kode insiden: #' . $verdict->json('log_id'));
+            // "page" = halaman blokir/peringatan dari jagain.id, tinggal ditampilkan.
+            if ($verdict->successful() && $verdict->json('page')) {
+                return $remember(response($verdict->json('page'), $verdict->json('page_status', 403)));
             }
         } catch (ConnectionException $e) {
             report($e); // WAF tidak terjangkau: request tetap diteruskan (fail-open)
         }
 
-        return $next($request);
+        return $remember($next($request));
     }
 }
 

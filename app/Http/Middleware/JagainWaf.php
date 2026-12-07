@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Sends visitor input to a jagain.id server before the application handles it.
+ * Sends visitor traffic to a jagain.id server before the application handles it.
  */
 class JagainWaf
 {
@@ -22,15 +22,29 @@ class JagainWaf
 
         // api/* is the WAF itself (it would call itself forever); app/* is the signed-in dashboard,
         // where admins submit attack payloads on purpose.
-        if ($url === '' || $key === '' || $request->is('api/*', 'app/*')) {
+        if ($url === '' || $key === '' || $request->is('api/*', 'app/*', 'up')) {
             return $next($request);
         }
 
-        $query = (string) $request->server('QUERY_STRING', '');
+        // Halaman masuk dan dashboard tidak pernah kena blokir pengunjung, supaya pemilik tidak terkunci.
+        $track = !$request->is('login', 'logout', 'dashboard', 'auth/*');
+
+        $query = trim((string) preg_replace('/(^|&)jagain_owner=[^&]*/', '', (string) $request->server('QUERY_STRING', '')), '&');
         $body = $this->strip($request->isJson() ? $request->json()->all() : $request->post());
-        if ($query === '' && $body === []) {
+        if (!$track && $query === '' && $body === []) {
             return $next($request);
         }
+
+        $device = (string) $request->cookies->get('jagain_device', '');
+        $owner = (string) ($request->query('jagain_owner') ?: $request->cookies->get('jagain_owner', ''));
+        $newDevice = $track && $device === '' ? bin2hex(random_bytes(16)) : null;
+        $remember = function ($response) use ($request, $newDevice, $owner) {
+            foreach (array_filter(['jagain_device' => $newDevice, 'jagain_owner' => $request->query('jagain_owner') ? $owner : null]) as $name => $value) {
+                $response->headers->setCookie(cookie($name, $value, 60 * 24 * 365, '/', null, $request->isSecure(), true, false, 'lax'));
+            }
+
+            return $response;
+        };
 
         try {
             $verdict = Http::timeout(2)->connectTimeout(2)->acceptJson()
@@ -41,19 +55,26 @@ class JagainWaf
                     'query_params' => $query,
                     'body' => $body === [] ? '' : json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE),
                     'ip_address' => $request->ip(),
+                    'track' => $track,
+                    'device_id' => $device,
+                    'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+                    'owner_token' => $owner,
                 ]);
 
             if ($verdict->status() !== 200) {
                 Log::error('jagain.id membalas HTTP ' . $verdict->status() . ', request diteruskan.');
+            } elseif ($verdict->json('page')) {
+                return $remember(response($verdict->json('page'), (int) $verdict->json('page_status', 403))
+                    ->header('Content-Type', 'text/html; charset=UTF-8'));
             } elseif ($verdict->json('action') === 'BLOCKED') {
-                return response('Permintaan diblokir. Kode insiden: #' . $verdict->json('log_id'), 403)
-                    ->header('Content-Type', 'text/plain; charset=UTF-8');
+                return $remember(response('Permintaan diblokir. Kode insiden: #' . $verdict->json('log_id'), 403)
+                    ->header('Content-Type', 'text/plain; charset=UTF-8'));
             }
         } catch (Throwable $e) {
             Log::error('jagain.id tidak terjangkau, request diteruskan: ' . $e->getMessage());
         }
 
-        return $next($request);
+        return $remember($next($request));
     }
 
     private function strip(array $data): array

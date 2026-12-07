@@ -323,7 +323,7 @@ JAGAIN_API_KEY=swaf_kunci_dari_halaman_kelola_website</pre>
             <tr>
               <td class="whitespace-nowrap font-mono text-[13px]">POST /api/v1/inspect-traffic</td>
               <td>Periksa satu request HTTP lengkap (dipakai middleware)</td>
-              <td class="font-mono text-[13px]">url, method, query_params, body, ip_address</td>
+              <td class="font-mono text-[13px]">url, method, query_params, body, ip_address, track, device_id, user_agent, owner_token</td>
             </tr>
             <tr>
               <td class="whitespace-nowrap font-mono text-[13px]">POST /api/v1/scan</td>

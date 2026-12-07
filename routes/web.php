@@ -8,6 +8,7 @@ use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\PlanController;
+use App\Http\Controllers\SiteMonitorController;
 use App\Http\Controllers\SiteScanController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WafController;
@@ -64,6 +65,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/api-clients', [ApiClientController::class, 'store'])->name('clients.store')->can('api.manage');
         Route::patch('/api-clients/{client}', [ApiClientController::class, 'update'])->name('clients.update')->can('api.manage');
         Route::delete('/api-clients/{client}', [ApiClientController::class, 'destroy'])->name('clients.destroy')->can('api.manage');
+
+        // Pemantauan website milik sendiri: pengunjung, blokir, kesehatan, notifikasi.
+        Route::get('/monitor', [SiteMonitorController::class, 'overview'])->name('monitor')->can('api.manage');
+        Route::get('/api-clients/{client}/visitors', [SiteMonitorController::class, 'visitors'])->name('visitors')->can('api.manage');
+        Route::post('/api-clients/{client}/blocks', [SiteMonitorController::class, 'block'])->name('blocks.store')->can('api.manage');
+        Route::delete('/api-clients/{client}/blocks/{block}', [SiteMonitorController::class, 'unblock'])->name('blocks.destroy')->can('api.manage');
+        Route::patch('/api-clients/{client}/rules', [SiteMonitorController::class, 'rules'])->name('rules')->can('api.manage');
+        Route::post('/api-clients/{client}/owner-link', [SiteMonitorController::class, 'ownerLink'])->name('owner-link')->can('api.manage');
 
         Route::post('/users', [UserController::class, 'store'])->name('users.store')->can('users.manage');
         Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update')->can('users.manage');

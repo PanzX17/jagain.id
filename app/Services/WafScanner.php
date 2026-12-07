@@ -61,6 +61,12 @@ class WafScanner
         return $stored;
     }
 
+    /** Aturan regex saja, untuk menyaring path kunjungan tanpa input. */
+    public static function looksSuspicious(string $text): bool
+    {
+        return self::category(self::normalize($text)) !== null;
+    }
+
     /**
      * Decode URL-encoded input (e.g. "admin%27%20OR%201%3D1--") so the model sees the same tokens
      * the target application would. Decoded up to twice to catch %2527-style double encoding.
@@ -219,6 +225,7 @@ class WafScanner
         try {
             $row = ScanHistory::create([
                 'ip_address' => $meta['ip_address'] ?? '0.0.0.0',
+                'device_id' => $meta['device_id'] ?? null,
                 'endpoint' => mb_substr($meta['endpoint'] ?? '/', 0, 255),
                 'method' => $meta['method'] ?? null,
                 'payload' => $payload,

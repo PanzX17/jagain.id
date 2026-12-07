@@ -1,5 +1,10 @@
 // jagain-waf.js — Node.js 18+ / Express
+const { randomBytes } = require('crypto');
+
 const SENSITIVE = ['password', 'password_confirmation', '_csrf'];
+const STATIC = /\.(css|js|map|png|jpe?g|gif|svg|ico|webp|woff2?)$/i;
+
+const cookie = (req, name) => (req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))?.[1] || '';
 
 module.exports = function jagainWaf({
   url = process.env.JAGAIN_URL,
@@ -7,11 +12,19 @@ module.exports = function jagainWaf({
   timeoutMs = 2000,
 } = {}) {
   return async (req, res, next) => {
-    const query = req.originalUrl.includes('?') ? req.originalUrl.split('?')[1] : '';
+    if (STATIC.test(req.path)) return next();
+
+    const params = new URLSearchParams(req.originalUrl.split('?')[1] || '');
+    const link = params.get('jagain_owner');
+    params.delete('jagain_owner');
     const body = { ...(req.body || {}) };
     SENSITIVE.forEach((f) => delete body[f]);
 
-    if (!query && Object.keys(body).length === 0) return next(); // tidak ada input
+    // Cookie pengenal perangkat, supaya yang diblokir hanya pelaku, bukan semua pengguna satu Wi-Fi.
+    const options = { maxAge: 31536000000, httpOnly: true, sameSite: 'lax', secure: req.secure };
+    const device = cookie(req, 'jagain_device');
+    if (!device) res.cookie('jagain_device', randomBytes(16).toString('hex'), options);
+    if (link) res.cookie('jagain_owner', link, options);
 
     try {
       const r = await fetch(`${url.replace(/\/$/, '')}/api/v1/inspect-traffic`, {
@@ -20,16 +33,20 @@ module.exports = function jagainWaf({
         body: JSON.stringify({
           url: `${req.protocol}://${req.get('host')}${req.path}`,
           method: req.method,
-          query_params: query,
-          body: JSON.stringify(body),
+          query_params: params.toString(),
+          body: Object.keys(body).length ? JSON.stringify(body) : '',
           ip_address: req.ip,
+          track: true,
+          device_id: device,
+          user_agent: (req.get('user-agent') || '').slice(0, 500),
+          owner_token: link || cookie(req, 'jagain_owner'),
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (r.ok) {
         const verdict = await r.json();
-        if (verdict.action === 'BLOCKED') {
-          return res.status(403).send(`Permintaan diblokir. Kode insiden: #${verdict.log_id}`);
+        if (verdict.page) { // halaman blokir/peringatan dari jagain.id
+          return res.status(verdict.page_status || 403).type('html').send(verdict.page);
         }
       }
     } catch (err) {

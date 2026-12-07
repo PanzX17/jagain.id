@@ -23,3 +23,13 @@ Artisan::command('jagain:admin', function () {
         ['name' => 'Admin', 'password' => bcrypt($password), 'role' => 'admin', 'status' => 'active'],
     );
 })->purpose('Buat akun admin pertama dari variabel lingkungan');
+
+
+// Cek kesehatan website terhubung. Butuh penjadwal: `php artisan schedule:work` (atau cron schedule:run).
+Artisan::command('jagain:health', function (\App\Services\SiteHealth $health) {
+    \App\Models\ApiClient::where('enabled', true)->whereNotNull('domain')->each(fn ($client) => $health->check($client));
+    \App\Models\HealthCheck::where('checked_at', '<', now()->subDay())->delete();
+    \App\Models\SiteVisitor::where('last_seen_at', '<', now()->subDays(30))->delete();
+})->purpose('Cek apakah website terhubung masih bisa diakses');
+
+\Illuminate\Support\Facades\Schedule::command('jagain:health')->everyMinute()->withoutOverlapping(5);

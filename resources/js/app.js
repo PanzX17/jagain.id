@@ -5,6 +5,7 @@ import {
   UserPlus, Check, Minus, LoaderCircle, Sun, Moon, Play, Upload, Database, KeyRound, Radar, BadgeCheck, UserCog, ChevronDown, Globe, Search, House,
 } from 'lucide';
 import { initSiteScan } from './sitescan.js';
+import { initMonitor } from './monitor.js';
 import { Chart, BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 
 const ICONS = {
@@ -712,8 +713,9 @@ function initDashboard(root, introReady = Promise.resolve()) {
 
   // ── Logs ──
   let logsDirty = true;
+  let setLogSite = () => {};
   if ($('[data-view="logs"]')) {
-    const state = { page: 1, q: '', type: '', action: '' };
+    const state = { page: 1, q: '', type: '', action: '', site: '' };
     let lastPage = 1;
 
     const params = (extra = {}) => {
@@ -722,11 +724,14 @@ function initDashboard(root, introReady = Promise.resolve()) {
       return p.toString();
     };
 
+    let logsRequest = 0;
     async function loadLogs() {
+      const ticket = ++logsRequest;
       const body = $('#logs-body');
       body.setAttribute('aria-busy', 'true');
       try {
         const res = await api(`${routes.logs}?${params()}`);
+        if (ticket !== logsRequest) return; // jawaban lama, sudah ada permintaan yang lebih baru
         lastPage = res.meta.last_page;
         body.innerHTML = res.data.length ? res.data.map(r => `
           <tr>
@@ -734,7 +739,6 @@ function initDashboard(root, introReady = Promise.resolve()) {
             <td class="whitespace-nowrap text-slate-700 dark:text-slate-300">${esc(fmtTime(r.created_at))}</td>
             <td>
               <span class="block font-mono text-[13px] text-slate-900 dark:text-slate-100">${esc(r.ip_address)}</span>
-              <span class="block text-[13px] text-slate-600 dark:text-slate-400">${esc(r.source === 'api' ? (r.site ?? 'API eksternal') : r.user ? r.user : 'Dashboard')}</span>
             </td>
             <td class="max-w-48">
               ${r.method ? `<span class="font-mono text-[13px] text-slate-600 dark:text-slate-400">${esc(r.method)}</span> ` : ''}<span class="break-all font-mono text-[13px] text-slate-800 dark:text-slate-200">${esc(r.endpoint)}</span>
@@ -790,7 +794,7 @@ function initDashboard(root, introReady = Promise.resolve()) {
     $('#logs-next').addEventListener('click', () => { state.page++; loadLogs(); });
 
     $('#logs-clear')?.addEventListener('click', async () => {
-      if (!window.confirm('Hapus SELURUH log forensik? Tindakan ini tidak bisa dibatalkan.')) return;
+      if (!window.confirm('Hapus seluruh log milik akun ini (semua website Anda)? Log pelanggan tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan.')) return;
       try {
         const res = await api(routes.logsClear, { method: 'DELETE' });
         toast(`${nf.format(res.deleted)} log dihapus.`);
@@ -813,6 +817,14 @@ function initDashboard(root, introReady = Promise.resolve()) {
       logsDirty = true;
     });
 
+    setLogSite = site => {
+      if (state.site !== site) {
+        Object.assign(state, { site, page: 1 });
+        // Baris website sebelumnya jangan sampai terlihat di bawah nama website yang baru.
+        $('#logs-body').innerHTML = '<tr><td colspan="8">Memuat…</td></tr>';
+      }
+      loadLogs();
+    };
     onEnter.logs = () => { if (logsDirty) loadLogs(); };
     // Pantau realtime: halaman 1 dimuat ulang tiap 5 detik. Tidak dimuat ulang saat pengguna sedang membaca payload
     // yang dibuka atau berada di halaman lain, supaya tampilan tidak melompat.
@@ -849,6 +861,7 @@ function initDashboard(root, introReady = Promise.resolve()) {
   initApiClients(routes, onEnter, () => current);
   initLandingCms(routes, onEnter);
   initSiteScan(routes, onEnter);
+  initMonitor({ routes, api, esc, nf, fmtTime, toast, onEnter, getCurrent: () => current, setLogSite: s => setLogSite(s) });
 
   showView(location.hash.slice(1));
   refreshNavBadge();
@@ -1215,6 +1228,7 @@ function initApiClients(routes, onEnter, getCurrent) {
           <td class="whitespace-nowrap text-slate-700 dark:text-slate-300">${esc(relTime(c.last_used_at))}</td>
           <td class="text-right tabular-nums text-slate-900 dark:text-slate-100">${nf.format(c.request_count)}</td>
           <td class="whitespace-nowrap text-right">
+            <button type="button" class="btn btn-ghost btn-sm" data-client-domain="${c.id}">Ubah alamat</button>
             <button type="button" class="btn btn-ghost btn-sm" data-client-toggle="${c.id}">${c.enabled ? 'Nonaktifkan' : 'Aktifkan'}</button>
             <button type="button" class="btn btn-ghost btn-sm text-danger-text" data-client-delete="${c.id}">Hapus</button>
           </td>
@@ -1245,6 +1259,20 @@ function initApiClients(routes, onEnter, getCurrent) {
   });
 
   $('#clients-body').addEventListener('click', async e => {
+    const edit = e.target.closest('[data-client-domain]');
+    if (edit) {
+      const site = items.find(x => x.id === Number(edit.dataset.clientDomain));
+      const domain = window.prompt(`Alamat website ${site.name} (mis. toko-anda.com):`, site.domain ?? '');
+      if (domain === null) return;
+      try {
+        await api(itemUrl(site.id), { method: 'PATCH', body: { domain: domain.trim() } });
+        toast('Alamat website disimpan.');
+        load();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
     const toggle = e.target.closest('[data-client-toggle]');
     const del = e.target.closest('[data-client-delete]');
     const c = items.find(x => x.id === Number((toggle ?? del)?.dataset.clientToggle ?? (toggle ?? del)?.dataset.clientDelete));

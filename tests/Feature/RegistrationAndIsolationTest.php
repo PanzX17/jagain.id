@@ -83,8 +83,17 @@ class RegistrationAndIsolationTest extends TestCase
         $this->assertTrue($siteB->fresh()->enabled);
 
         $admin = $this->user('admin@test.local', 'admin');
-        $this->actingAs($admin)->getJson('/app/logs')->assertJsonCount(2, 'data');
-        $this->getJson('/app/api-clients')->assertJsonCount(2, 'data');
+        // Admin pun tidak bisa melihat atau menyentuh milik pelanggan.
+        $this->actingAs($admin)->getJson('/app/logs')->assertJsonCount(0, 'data');
+        $this->getJson("/app/logs?site={$siteA->id}")->assertJsonCount(0, 'data');
+        $this->getJson('/app/stats')->assertJsonPath('total', 0);
+        $this->getJson('/app/api-clients')->assertJsonCount(0, 'data');
+        $this->getJson('/app/monitor')->assertJsonCount(0, 'sites');
+        $this->getJson("/app/api-clients/{$siteA->id}/visitors")->assertNotFound();
+        $this->postJson("/app/api-clients/{$siteA->id}/blocks", ['ip_address' => '10.0.0.1', 'kind' => 'permanent'])->assertNotFound();
+        $this->postJson("/app/api-clients/{$siteA->id}/owner-link")->assertNotFound();
+        $this->deleteJson('/app/logs')->assertJson(['deleted' => 0]);
+        $this->assertSame(2, ScanHistory::count());
     }
 
     public function test_site_limit_and_deactivated_owner_key(): void

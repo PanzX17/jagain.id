@@ -208,6 +208,15 @@
     }
     .popover-item svg { @apply size-4 shrink-0 text-slate-500 dark:text-slate-400; }
 
+    /* Pop-up peringatan website (monitor.js) */
+    .alert-stack { @apply fixed right-4 bottom-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2; }
+    .alert-pop { @apply rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-lg; border-left-width: 4px; animation: alert-in .25s ease-out; }
+    .alert-danger { border-left-color: var(--danger); }
+    .alert-warn { border-left-color: #d97706; }
+    .alert-ok { border-left-color: var(--green2); }
+    @keyframes alert-in { from { opacity: 0; transform: translateY(12px); } }
+    @media (prefers-reduced-motion: reduce) { .alert-pop { animation: none; } }
+
     .segmented { @apply inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700; }
     .segmented button { @apply min-h-9 px-3.5 rounded-md text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer transition-colors; }
     .segmented button[aria-selected='true'] { @apply bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm; }

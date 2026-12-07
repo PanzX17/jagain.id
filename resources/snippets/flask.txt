@@ -1,9 +1,11 @@
 # jagain_waf.py — Flask (pip install requests)
 import json
 import os
+import secrets
+from urllib.parse import parse_qsl, urlencode
 
 import requests
-from flask import abort, request
+from flask import g, request
 
 SENSITIVE = {"password", "password_confirmation", "csrf_token"}
 
@@ -14,15 +16,23 @@ def init_jagain(app, url=None, key=None, timeout=2):
 
     @app.before_request
     def inspect_request():
-        query = request.query_string.decode()
+        if request.endpoint == "static":
+            return None
+        query = urlencode([(k, v) for k, v in parse_qsl(request.query_string.decode(), keep_blank_values=True) if k != "jagain_owner"])
         if request.is_json:
             data = request.get_json(silent=True) or {}
         else:
             data = request.form.to_dict()
         body = {k: v for k, v in data.items() if k not in SENSITIVE} if isinstance(data, dict) else data
 
-        if not query and not body:
-            return None  # tidak ada input
+        # Cookie pengenal perangkat, supaya yang diblokir hanya pelaku, bukan semua pengguna satu Wi-Fi.
+        device = request.cookies.get("jagain_device", "")
+        link = request.args.get("jagain_owner")
+        g.jagain_cookies = {}
+        if not device:
+            g.jagain_cookies["jagain_device"] = secrets.token_hex(16)
+        if link:
+            g.jagain_cookies["jagain_owner"] = link
 
         try:
             r = requests.post(
@@ -32,16 +42,26 @@ def init_jagain(app, url=None, key=None, timeout=2):
                     "url": request.base_url,
                     "method": request.method,
                     "query_params": query,
-                    "body": json.dumps(body),
+                    "body": json.dumps(body) if body else "",
                     "ip_address": request.remote_addr,
+                    "track": True,
+                    "device_id": device,
+                    "user_agent": request.user_agent.string[:500],
+                    "owner_token": link or request.cookies.get("jagain_owner", ""),
                 },
                 timeout=timeout,
             )
-            if r.ok and r.json().get("action") == "BLOCKED":
-                abort(403, f"Permintaan diblokir. Kode insiden: #{r.json().get('log_id')}")
+            if r.ok and r.json().get("page"):  # halaman blokir/peringatan dari jagain.id
+                return r.json()["page"], r.json().get("page_status", 403)
         except requests.RequestException:
             pass  # WAF tidak terjangkau: fail-open
         return None
+
+    @app.after_request
+    def remember_device(response):
+        for name, value in g.get("jagain_cookies", {}).items():
+            response.set_cookie(name, value, max_age=31536000, httponly=True, samesite="Lax", secure=request.is_secure)
+        return response
 
 
 # ── app.py ───────────────────────────────────────────────────────

@@ -12,9 +12,9 @@ use Illuminate\Support\Str;
  */
 class ApiClient extends Model
 {
-    protected $fillable = ['name', 'domain', 'key_prefix', 'key_hash', 'enabled', 'plan_locked', 'last_used_at', 'request_count', 'created_by'];
+    protected $fillable = ['name', 'domain', 'key_prefix', 'key_hash', 'enabled', 'plan_locked', 'last_used_at', 'request_count', 'created_by', 'warn_after', 'block_after', 'login_limit', 'rate_limit'];
 
-    protected $hidden = ['key_hash'];
+    protected $hidden = ['key_hash', 'owner_token_hash'];
 
     protected function casts(): array
     {
@@ -23,7 +23,27 @@ class ApiClient extends Model
             'plan_locked' => 'boolean',
             'last_used_at' => 'datetime',
             'request_count' => 'integer',
+            'warn_after' => 'integer',
+            'block_after' => 'integer',
+            'login_limit' => 'integer',
+            'rate_limit' => 'integer',
         ];
+    }
+
+    /** Website milik akun ini. Website tanpa pemilik dikelola admin (operator). */
+    public function scopeOwnedBy($query, User $user)
+    {
+        return $query->where(function ($w) use ($user) {
+            $w->where('created_by', $user->id);
+            if ($user->isAdmin()) {
+                $w->orWhereNull('created_by');
+            }
+        });
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->created_by === $user->id || ($this->created_by === null && $user->isAdmin());
     }
 
     public static function hashKey(string $key): string

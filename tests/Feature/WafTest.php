@@ -276,7 +276,8 @@ class WafTest extends TestCase
         Http::fake(['waf.test/*' => Http::sequence()
             ->push(['action' => 'BLOCKED', 'log_id' => 7])
             ->push(['action' => 'ALLOWED'])
-            ->push('', 500)]);
+            ->push('', 500)
+            ->push(['action' => 'BLOCKED', 'page' => '<h1>KAMU DIBLOKIR</h1>', 'page_status' => 403])]);
 
         $this->get('/?q=1%27%20OR%201')->assertForbidden()->assertSee('Kode insiden: #7');
 
@@ -287,9 +288,10 @@ class WafTest extends TestCase
 
         $this->get('/?q=halo')->assertOk();
 
-        // No input, and the WAF's own API: never inspected.
-        $this->get('/')->assertOk();
+        // Plain visits are checked too, so blocked visitors are stopped; the WAF's own API never is.
+        $this->get('/')->assertForbidden()->assertSee('KAMU DIBLOKIR');
         $this->getJson('/api/v1/ping?x=1');
-        Http::assertSentCount(3);
+        $this->get('/login')->assertOk();
+        Http::assertSentCount(4);
     }
 }

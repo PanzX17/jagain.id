@@ -30,6 +30,14 @@
     </div>
   </div>
 
+  @can('api.manage')
+    <div id="health-section" class="mt-6" hidden>
+      <h3 class="card-title mb-1">Kondisi website</h3>
+      <p class="mb-3 text-sm text-slate-600 dark:text-slate-400">Garis hijau: waktu respons (dicek tiap menit). Garis merah: serangan.</p>
+      <div id="health-grid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+    </div>
+  @endcan
+
   <div class="mt-6 grid gap-6 xl:grid-cols-3">
     <div class="card card-lift xl:col-span-2">
       <div class="card-header">

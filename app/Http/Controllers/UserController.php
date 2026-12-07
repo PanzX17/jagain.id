@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ApiClient;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,10 @@ class UserController extends Controller
         $data = $request->validate([
             'role' => ['required', Rule::in(array_keys(config('waf.roles')))],
             'status' => ['required', Rule::in(['active', 'inactive'])],
+            'plan' => ['nullable', Rule::in(array_keys(config('waf.plans')))],
         ]);
+        $plan = $data['plan'] ?? null;
+        unset($data['plan']);
 
         // Prevent an admin from locking themselves (and possibly everyone) out.
         if ($user->is($request->user()) && ($data['role'] !== $user->role || $data['status'] !== 'active')) {
@@ -38,6 +42,10 @@ class UserController extends Controller
         }
 
         $user->update($data);
+        if ($plan && !$user->isAdmin() && $plan !== $user->plan) {
+            $user->forceFill(['plan' => $plan, 'plan_chosen_at' => $user->plan_chosen_at ?? now()])->save();
+            ApiClient::enforcePlan($user);
+        }
 
         return redirect(route('dashboard') . '#users')->with('status', "Akses {$user->email} diperbarui.");
     }

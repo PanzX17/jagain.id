@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ApiClient;
+use App\Models\IpBlock;
 use App\Models\ScanHistory;
 use App\Models\User;
+use App\Services\VisitorGuard;
 use App\Services\WafScanner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +31,11 @@ class WafController extends Controller
         return view('dashboard', [
             'metrics' => $metrics,
             'users' => Gate::allows('users.view') ? User::orderBy('id')->get() : collect(),
+            // Hanya angka agregat per akun; isi log dan daftar website pelanggan tidak ikut.
+            'siteUsage' => Gate::allows('users.view')
+                ? ApiClient::selectRaw('created_by, COUNT(*) as sites, SUM(request_count) as requests, MAX(last_used_at) as last_used')
+                    ->groupBy('created_by')->get()->keyBy('created_by')
+                : collect(),
             'roles' => config('waf.roles'),
             'permissions' => config('waf.permissions'),
             'apiKeyConfigured' => (string) config('waf.api_key') !== '',
@@ -77,22 +85,85 @@ class WafController extends Controller
             'ip_address' => $data['ip_address'] ?? $request->ip(),
             'endpoint' => $data['endpoint'] ?? '/',
             'source' => 'api',
-            'api_client_id' => $request->attributes->get('api_client')?->id,
-        ]));
+        ] + $this->siteMeta($request)));
     }
 
-    public function apiInspect(Request $request): JsonResponse
+    /**
+     * Dengan "track": true (middleware terbaru) pengunjung ikut dilacak dan bisa diblokir; balasannya
+     * memuat "page" (HTML) yang tinggal ditampilkan website. Tanpa itu perilakunya seperti semula.
+     */
+    public function apiInspect(Request $request, VisitorGuard $guard): JsonResponse
     {
         $data = $this->validateInspect($request);
+        $extra = $request->validate([
+            'track' => ['nullable', 'boolean'],
+            'device_id' => ['nullable', 'string', 'max:64'],
+            'user_agent' => ['nullable', 'string', 'max:1000'],
+            'owner_token' => ['nullable', 'string', 'max:100'],
+        ]);
+        $client = $request->attributes->get('api_client');
+        $ip = $data['ip_address'] ?? $request->ip();
+        $url = $data['url'] ?? '';
+        $query = $data['query_params'] ?? '';
+        $body = $data['body'] ?? '';
+        $method = strtoupper($data['method'] ?? 'GET');
+        $meta = ['ip_address' => $ip, 'source' => 'api'] + $this->siteMeta($request);
 
-        return response()->json($this->scanner->inspectRequest(
-            $data['url'] ?? '', $data['method'] ?? 'GET', $data['query_params'] ?? '', $data['body'] ?? '',
-            [
-                'ip_address' => $data['ip_address'] ?? $request->ip(),
-                'source' => 'api',
-                'api_client_id' => $request->attributes->get('api_client')?->id,
-            ]
-        ));
+        if (!$client || empty($extra['track'])) {
+            return response()->json($this->scanner->inspectRequest($url, $method, $query, $body, $meta));
+        }
+
+        $device = VisitorGuard::identity($extra['device_id'] ?? null, $extra['user_agent'] ?? null);
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $loginAttempt = $method === 'POST' && preg_match('#(log-?in|sign-?in|masuk|auth)#i', $path) === 1;
+        [$visitor, $block] = $guard->visit($client, $ip, $device, $extra['user_agent'] ?? null, $extra['owner_token'] ?? null, $loginAttempt);
+
+        if ($block) {
+            if ($block->kind === 'warn') {
+                $block->update(['lifted_at' => now()]); // peringatan tampil satu kali
+            }
+
+            return $this->blockedVisitor($block, $ip);
+        }
+
+        // Kunjungan biasa tanpa input tidak dicatat sebagai log, kecuali alamatnya sendiri mencurigakan.
+        $hasInput = trim($query) !== '' || !in_array(trim($body), ['', '{}', '[]'], true);
+        if (!$hasInput && !WafScanner::looksSuspicious($path)) {
+            return response()->json(['status' => 'success', 'action' => 'ALLOWED', 'prediction' => 0, 'log_id' => null]);
+        }
+
+        $result = $this->scanner->inspectRequest($url, $method, $query, $body, $meta + ['device_id' => $device]);
+        if ($result['prediction'] !== 1) {
+            return response()->json($result);
+        }
+        if ($new = $guard->recordAttack($client, $visitor)) {
+            return $this->blockedVisitor($new, $ip, $result);
+        }
+
+        return response()->json($result + $this->page('reject', $ip, $result['log_id']));
+    }
+
+    private function blockedVisitor(IpBlock $block, string $ip, array $result = []): JsonResponse
+    {
+        return response()->json(array_merge(['status' => 'success', 'prediction' => 0, 'log_id' => null], $result, [
+            'action' => 'BLOCKED',
+            'block' => $block->toApiArray(),
+        ], $this->page($block->kind, $ip, 'B' . $block->id, $block->expires_at)));
+    }
+
+    private function page(string $kind, string $ip, $code, $until = null): array
+    {
+        return [
+            'page' => view('blockpage', compact('kind', 'ip', 'code', 'until'))->render(),
+            'page_status' => $kind === 'throttle' ? 429 : 403,
+        ];
+    }
+
+    private function siteMeta(Request $request): array
+    {
+        $client = $request->attributes->get('api_client');
+
+        return ['api_client_id' => $client?->id, 'user_id' => $client?->created_by];
     }
 
     /**

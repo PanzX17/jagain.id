@@ -48,4 +48,7 @@ fi
 # Dipakai fitur pemindaian website (RunSiteScan)
 (while true; do $QUEUE_CMD; sleep 2; done) &
 
+# Cek kesehatan website terhubung tiap menit
+(while true; do php artisan schedule:run >/dev/null 2>&1; sleep 60; done) &
+
 exec apache2-foreground

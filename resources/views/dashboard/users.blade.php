@@ -3,6 +3,7 @@
   <div class="mb-6">
     <h2 class="text-xl">Pengguna & akses</h2>
     <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+      Anda hanya melihat angka pemakaian pelanggan; website, log, dan daftar IP mereka tetap privat.
       Hak akses diterapkan di server untuk setiap rute. Matriks di bawah dibaca dari <code class="text-slate-900 dark:text-slate-100">config/waf.php</code>.
     </p>
   </div>
@@ -19,7 +20,10 @@
             <th scope="col">Nama</th>
             <th scope="col">Peran</th>
             <th scope="col">Status</th>
-            <th scope="col">Login terakhir</th>
+            <th scope="col">Paket</th>
+            <th scope="col">Website</th>
+            <th scope="col" class="text-right">Total request</th>
+            <th scope="col">Aktivitas</th>
             @if ($canManage)<th scope="col"><span class="sr-only">Aksi</span></th>@endif
           </tr>
         </thead>
@@ -30,7 +34,6 @@
               <td>
                 <p class="font-medium text-slate-900 dark:text-slate-100">{{ $u->name }} @if ($isSelf)<span class="font-normal text-slate-600 dark:text-slate-400">(Anda)</span>@endif</p>
                 <p class="text-slate-600 dark:text-slate-400">{{ $u->email }}</p>
-                @unless ($u->isAdmin())<p class="text-[13px] text-slate-600 dark:text-slate-400">Paket {{ $u->planInfo()['label'] }} (simulasi)</p>@endunless
               </td>
               @if ($canManage && !$isSelf)
                 <td>
@@ -57,8 +60,32 @@
                   <span class="badge {{ $u->status === 'active' ? 'badge-allowed' : 'badge-neutral' }}">{{ $u->status === 'active' ? 'Aktif' : 'Nonaktif' }}</span>
                 </td>
               @endif
-              <td class="whitespace-nowrap text-slate-700 dark:text-slate-300">
-                {{ $u->last_login_at ? \Carbon\Carbon::parse($u->last_login_at)->diffForHumans() : 'Belum pernah' }}
+              @php
+                $usage = $siteUsage[$u->id] ?? null;
+                $used = (int) ($usage->sites ?? 0);
+                $limit = $u->isAdmin() ? null : $u->planInfo()['sites'];
+              @endphp
+              <td class="whitespace-nowrap">
+                @if ($u->isAdmin())
+                  <span class="text-slate-600 dark:text-slate-400">Tanpa batas</span>
+                @elseif ($canManage && !$isSelf)
+                  <label for="plan-{{ $u->id }}" class="sr-only">Paket {{ $u->name }}</label>
+                  <select id="plan-{{ $u->id }}" name="plan" form="user-form-{{ $u->id }}" class="input min-w-32">
+                    @foreach (config('waf.plans') as $key => $plan)
+                      <option value="{{ $key }}" @selected(($u->plan ?: 'free') === $key)>{{ $plan['label'] }}</option>
+                    @endforeach
+                  </select>
+                @else
+                  {{ $u->planInfo()['label'] }}
+                @endif
+              </td>
+              <td class="whitespace-nowrap tabular-nums text-slate-900 dark:text-slate-100">
+                {{ $used }}@if ($limit) / {{ $limit }} @if ($used >= $limit)<span class="badge badge-warn ml-1">Kuota penuh</span>@endif @endif
+              </td>
+              <td class="text-right tabular-nums text-slate-900 dark:text-slate-100">{{ number_format((int) ($usage->requests ?? 0), 0, ',', '.') }}</td>
+              <td class="whitespace-nowrap text-[13px] text-slate-700 dark:text-slate-300">
+                <p>Login: {{ $u->last_login_at ? \Carbon\Carbon::parse($u->last_login_at)->diffForHumans() : 'belum pernah' }}</p>
+                <p>Website: {{ ($usage->last_used ?? null) ? \Carbon\Carbon::parse($usage->last_used)->diffForHumans() : 'belum ada trafik' }}</p>
               </td>
               @if ($canManage)
                 <td class="text-right">
