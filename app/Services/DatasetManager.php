@@ -16,6 +16,11 @@ use Illuminate\Validation\ValidationException;
  */
 class DatasetManager
 {
+    // Header names recognised without asking the uploader, in priority order.
+    private const TEXT_NAMES = ['payload', 'payloads', 'sentence', 'query', 'text', 'teks', 'kalimat', 'content', 'request', 'input', 'url', 'data'];
+
+    private const LABEL_NAMES = ['label', 'labels', 'class', 'classification', 'target', 'is_attack', 'is_malicious', 'y'];
+
     public function dir(): string
     {
         $dir = rtrim(config('waf.dataset_dir'), '/\\');
@@ -118,31 +123,192 @@ class DatasetManager
         ];
     }
 
-    public function create(UploadedFile $file, array $attrs, ?int $userId): Dataset
+    /**
+     * Work out the text and label columns of an uploaded file. A file without a label column (a plain
+     * payload list) is rewritten as payload,label using $defaultLabel for every row.
+     *
+     * @return array{path: string, text_column: string, label_column: string}
+     */
+    private function prepare(string $path, ?string $text, ?string $label, ?string $defaultLabel): array
     {
-        $stats = $this->analyze($file->getRealPath(), $attrs['text_column'], $attrs['label_column']);
-        $filename = $this->uniqueFilename($attrs['name']);
-        $file->move($this->dir(), $filename);
+        $fail = fn (string $msg) => throw ValidationException::withMessages(['file' => $msg]);
 
-        $dataset = Dataset::create($attrs + $stats + ['filename' => $filename, 'uploaded_by' => $userId]);
+        // Only the first line: a payload starting with a stray quote would make fgetcsv swallow the file.
+        $fh = fopen($path, 'r');
+        $first = preg_replace('/^\xEF\xBB\xBF/', '', rtrim((string) fgets($fh), "\r\n"));
+        fclose($fh);
+        $header = array_map(fn ($h) => trim((string) $h), str_getcsv($first, ',', '"', ''));
+        $lower = array_map('mb_strtolower', $header);
+        $named = function (array $names, ?int $skip = null) use ($lower): ?int {
+            foreach ($names as $name) {
+                $i = array_search($name, $lower, true);
+                if ($i !== false && $i !== $skip) {
+                    return $i;
+                }
+            }
+
+            return null;
+        };
+
+        $sample = [];
+        if (count($header) > 1) {
+            $fh = fopen($path, 'r');
+            fgetcsv($fh, 0, ',', '"', '');
+            while (count($sample) < 200 && ($row = fgetcsv($fh, 0, ',', '"', '')) !== false) {
+                if ($row !== [null]) {
+                    $sample[] = $row;
+                }
+            }
+            fclose($fh);
+        }
+
+        $labelIdx = $named(self::LABEL_NAMES);
+        if ($labelIdx === null) {
+            foreach ($header as $i => $name) {
+                $values = array_filter(array_map(fn ($r) => trim((string) ($r[$i] ?? '')), $sample), fn ($v) => $v !== '');
+                if ($name !== '' && $values && !array_diff($values, ['0', '1', '0.0', '1.0'])) {
+                    $labelIdx = $i;
+                    break;
+                }
+            }
+        }
+
+        // Columns chosen by hand, or a label column exists: keep the file as it is.
+        if ($label !== null || $labelIdx !== null) {
+            if ($label === null && in_array($header[$labelIdx], ['0', '1'], true)) {
+                $fail('Baris pertama harus berisi nama kolom, misalnya: payload,label');
+            }
+            $label ??= $header[$labelIdx];
+            if ($text === null) {
+                $skip = array_search($label, $header, true);
+                $textIdx = $named(self::TEXT_NAMES, $skip === false ? null : $skip);
+                if ($textIdx === null) {
+                    // No familiar name: take the column holding the longest values.
+                    $best = -1;
+                    foreach ($header as $i => $name) {
+                        $length = array_sum(array_map(fn ($r) => mb_strlen((string) ($r[$i] ?? '')), $sample));
+                        if ($i !== $skip && $name !== '' && $length > $best) {
+                            [$textIdx, $best] = [$i, $length];
+                        }
+                    }
+                }
+                $text = $textIdx === null ? '' : $header[$textIdx];
+            }
+
+            return ['path' => $path, 'text_column' => $text, 'label_column' => $label];
+        }
+
+        $found = $text !== null ? array_search($text, $header, true) : $named(self::TEXT_NAMES);
+        $textIdx = is_int($found) ? $found : null;
+        if (count($header) > 1 && $textIdx === null) {
+            $fail('Kolom payload tidak dikenali. Beri nama kolom "payload" (dan "label" bila ada), atau kirim file satu payload per baris dengan baris pertama "payload".');
+        }
+        if ($defaultLabel === null) {
+            $fail('File tidak punya kolom label. Pilih apakah isinya serangan atau teks normal.');
+        }
+
+        return [
+            'path' => $this->labelled($path, count($header) > 1 ? $textIdx : null, $textIdx !== null, $defaultLabel),
+            'text_column' => 'payload',
+            'label_column' => 'label',
+        ];
+    }
+
+    /**
+     * Write a temporary payload,label CSV. With $column null every line is one payload, so commas and
+     * unbalanced quotes inside a payload survive.
+     */
+    private function labelled(string $path, ?int $column, bool $hasHeader, string $label): string
+    {
+        $out = tempnam(sys_get_temp_dir(), 'ds');
+        $to = fopen($out, 'w');
+        fputcsv($to, ['payload', 'label'], ',', '"', '');
+
+        $from = fopen($path, 'r');
+        if ($column !== null) {
+            fgetcsv($from, 0, ',', '"', '');
+            while (($row = fgetcsv($from, 0, ',', '"', '')) !== false) {
+                if (trim((string) ($row[$column] ?? '')) !== '') {
+                    fputcsv($to, [$row[$column], $label], ',', '"', '');
+                }
+            }
+        } else {
+            for ($n = 0; ($line = fgets($from)) !== false; $n++) {
+                $line = rtrim($line, "\r\n");
+                if ($n === 0) {
+                    $line = preg_replace('/^\xEF\xBB\xBF/', '', $line);
+                    if ($hasHeader) {
+                        continue;
+                    }
+                }
+                // A fully quoted CSV field: remove the quoting.
+                if (preg_match('/^"((?:[^"]|"")*)"$/', $line, $m)) {
+                    $line = str_replace('""', '"', $m[1]);
+                }
+                if (trim($line) !== '') {
+                    fputcsv($to, [$line, $label], ',', '"', '');
+                }
+            }
+        }
+        fclose($from);
+        fclose($to);
+
+        return $out;
+    }
+
+    /**
+     * Prepare, validate and store an uploaded file. Returns the dataset attributes that describe it.
+     */
+    private function store(UploadedFile $file, array $attrs, ?string $defaultLabel): array
+    {
+        $original = $file->getRealPath();
+        $source = $this->prepare($original, $attrs['text_column'] ?? null, $attrs['label_column'] ?? null, $defaultLabel);
+        $converted = $source['path'] !== $original;
+        try {
+            $stats = $this->analyze($source['path'], $source['text_column'], $source['label_column']);
+            $filename = $this->uniqueFilename($attrs['name']);
+            if ($converted) {
+                copy($source['path'], $this->dir() . DIRECTORY_SEPARATOR . $filename);
+            } else {
+                $file->move($this->dir(), $filename);
+            }
+        } finally {
+            if ($converted) {
+                @unlink($source['path']);
+            }
+        }
+
+        return $stats + [
+            'filename' => $filename,
+            'text_column' => $source['text_column'],
+            'label_column' => $source['label_column'],
+        ];
+    }
+
+    public function create(UploadedFile $file, array $attrs, ?int $userId, ?string $defaultLabel = null): Dataset
+    {
+        $attrs = array_merge($attrs, $this->store($file, $attrs, $defaultLabel), ['uploaded_by' => $userId]);
+
+        $dataset = Dataset::create($attrs);
         $this->writeManifest();
 
         return $dataset;
     }
 
-    public function update(Dataset $dataset, array $attrs, ?UploadedFile $file, ?int $userId): Dataset
+    public function update(Dataset $dataset, array $attrs, ?UploadedFile $file, ?int $userId, ?string $defaultLabel = null): Dataset
     {
         if ($file) {
-            $stats = $this->analyze($file->getRealPath(), $attrs['text_column'], $attrs['label_column']);
             $old = $dataset->path();
-            $filename = $this->uniqueFilename($attrs['name']);
-            $file->move($this->dir(), $filename);
+            $attrs = array_merge($attrs, $this->store($file, $attrs, $defaultLabel), ['uploaded_by' => $userId]);
             if (is_file($old)) {
                 @unlink($old);
             }
-            $attrs += $stats + ['filename' => $filename, 'uploaded_by' => $userId];
-        } elseif ($attrs['text_column'] !== $dataset->text_column || $attrs['label_column'] !== $dataset->label_column) {
-            $attrs += $this->analyze($dataset->path(), $attrs['text_column'], $attrs['label_column'], 'text_column');
+        } else {
+            $attrs['text_column'] ??= $dataset->text_column;
+            $attrs['label_column'] ??= $dataset->label_column;
+            if ($attrs['text_column'] !== $dataset->text_column || $attrs['label_column'] !== $dataset->label_column) {
+                $attrs = array_merge($attrs, $this->analyze($dataset->path(), $attrs['text_column'], $attrs['label_column'], 'text_column'));
+            }
         }
 
         $dataset->update($attrs);

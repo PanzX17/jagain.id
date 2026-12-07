@@ -78,11 +78,28 @@
             <label for="ds-file" class="field-label">File CSV</label>
             <input id="ds-file" name="file" type="file" accept=".csv,text/csv"
               class="block w-full text-sm text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-md file:border file:border-slate-300 dark:file:border-slate-700 file:bg-white dark:file:bg-slate-800 file:px-4 file:text-sm file:font-medium file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 dark:hover:file:bg-slate-700">
-            <p class="field-hint" id="ds-file-hint">Maksimal {{ $maxMb }} MB. Kolom dibaca otomatis dari baris pertama.</p>
+            <p class="field-hint" id="ds-file-hint">Maksimal {{ $maxMb }} MB. Cukup pilih file, kolom dikenali otomatis.</p>
           </div>
+          <div class="md:col-span-2">
+            <label for="ds-default-label" class="field-label">Jika file tidak punya kolom label, isinya adalah</label>
+            <select id="ds-default-label" name="default_label" class="input">
+              <option value="1">Payload serangan</option>
+              <option value="0">Teks normal (bukan serangan)</option>
+            </select>
+            <p class="field-hint">Diabaikan bila file sudah punya kolom label berisi 0 atau 1.</p>
+          </div>
+          @if ($canTrain)
+            <label class="md:col-span-2 flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" id="ds-retrain" checked class="size-4 rounded border-slate-300 dark:border-slate-600 accent-blue-700 dark:accent-blue-500">
+              Latih dan uji ulang model setelah diunggah
+            </label>
+          @endif
+          <details id="ds-advanced" class="md:col-span-2">
+            <summary class="cursor-pointer text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline">Pengaturan lanjutan (opsional)</summary>
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
           <div>
             <label for="ds-name" class="field-label">Nama</label>
-            <input id="ds-name" name="name" type="text" class="input" placeholder="Command Injection" required>
+            <input id="ds-name" name="name" type="text" class="input" placeholder="Diambil dari nama file">
           </div>
           <div>
             <label for="ds-category" class="field-label">Jenis serangan <span class="font-normal text-slate-600 dark:text-slate-400">(opsional)</span></label>
@@ -94,11 +111,11 @@
           </div>
           <div>
             <label for="ds-text" class="field-label">Kolom teks / payload</label>
-            <select id="ds-text" name="text_column" class="input" required disabled><option value="">Pilih file dulu</option></select>
+            <select id="ds-text" name="text_column" class="input"><option value="">Otomatis</option></select>
           </div>
           <div>
             <label for="ds-label" class="field-label">Kolom label (0/1)</label>
-            <select id="ds-label" name="label_column" class="input" required disabled><option value="">Pilih file dulu</option></select>
+            <select id="ds-label" name="label_column" class="input"><option value="">Otomatis</option></select>
           </div>
           <div class="md:col-span-2">
             <label for="ds-desc" class="field-label">Keterangan <span class="font-normal text-slate-600 dark:text-slate-400">(opsional)</span></label>
@@ -108,10 +125,12 @@
             <input type="checkbox" name="enabled" value="1" checked class="size-4 rounded border-slate-300 dark:border-slate-600 accent-blue-700 dark:accent-blue-500">
             Pakai dataset ini saat melatih model
           </label>
+            </div>
+          </details>
           <div id="ds-error" role="alert" class="md:col-span-2 flex gap-2.5 rounded-md border border-danger-line bg-danger-soft px-3.5 py-3 text-sm text-danger-text" hidden></div>
           <div class="md:col-span-2">
             <button type="submit" class="btn btn-primary">
-              <i data-lucide="upload" aria-hidden="true"></i> <span data-label>Simpan dataset</span>
+              <i data-lucide="upload" aria-hidden="true"></i> <span data-label>Unggah dataset</span>
             </button>
           </div>
         </form>
@@ -119,18 +138,19 @@
 
       <div class="card card-body xl:col-span-2 text-sm">
         <h3 class="font-semibold">Format file</h3>
-        <ul class="mt-2 list-disc space-y-1.5 pl-5 text-slate-700 dark:text-slate-300">
-          <li>CSV UTF-8, pemisah koma, baris pertama berisi nama kolom.</li>
-          <li>Satu kolom berisi teks yang diperiksa (query, payload, isi form).</li>
-          <li>Satu kolom label: <code class="text-slate-900 dark:text-slate-100">0</code> = normal, <code class="text-slate-900 dark:text-slate-100">1</code> = serangan.</li>
-          <li>Kolom lain diabaikan. Baris kosong dan duplikat dibuang saat pelatihan.</li>
-          <li>Sertakan juga contoh normal, bukan hanya serangan, supaya model tidak memblokir trafik biasa.</li>
-        </ul>
-        <p class="mt-3 text-slate-700 dark:text-slate-300">Contoh:</p>
+        <p class="mt-2 text-slate-700 dark:text-slate-300">Daftar payload saja, satu per baris:</p>
+        <pre class="code-block mt-1.5">payload
+ls -la; cat /etc/passwd
+&amp;&amp; whoami</pre>
+        <p class="mt-3 text-slate-700 dark:text-slate-300">Atau campuran dengan label (<code class="text-slate-900 dark:text-slate-100">0</code> = normal, <code class="text-slate-900 dark:text-slate-100">1</code> = serangan):</p>
         <pre class="code-block mt-1.5">payload,label
-"ls -la; cat /etc/passwd",1
-"&& whoami",1
+"&amp;&amp; whoami",1
 "laporan bulan oktober",0</pre>
+        <ul class="mt-3 list-disc space-y-1.5 pl-5 text-slate-700 dark:text-slate-300">
+          <li>Simpan sebagai CSV UTF-8 dengan pemisah koma.</li>
+          <li>Baris kosong dan duplikat dibuang saat pelatihan.</li>
+          <li>Sertakan juga contoh normal, supaya model tidak memblokir trafik biasa.</li>
+        </ul>
       </div>
     </div>
   @endif

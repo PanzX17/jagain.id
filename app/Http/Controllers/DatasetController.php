@@ -34,7 +34,9 @@ class DatasetController extends Controller
         $file = $request->file('file');
         unset($data['file']);
 
-        $dataset = $this->manager->create($file, $data, $request->user()->id);
+        $data['name'] ??= $this->nameFrom($file->getClientOriginalName());
+
+        $dataset = $this->manager->create($file, $data, $request->user()->id, $request->input('default_label'));
 
         return response()->json(['status' => 'success', 'data' => $dataset->toApiArray()], 201);
     }
@@ -45,7 +47,9 @@ class DatasetController extends Controller
         $file = $request->file('file');
         unset($data['file']);
 
-        $dataset = $this->manager->update($dataset, $data, $file, $request->user()->id);
+        $data['name'] ??= $dataset->name;
+
+        $dataset = $this->manager->update($dataset, $data, $file, $request->user()->id, $request->input('default_label'));
 
         return response()->json(['status' => 'success', 'data' => $dataset->toApiArray()]);
     }
@@ -92,23 +96,33 @@ class DatasetController extends Controller
         return response()->json($this->trainer->status());
     }
 
+    private function nameFrom(string $filename): string
+    {
+        $name = trim(preg_replace('/[_-]+/', ' ', pathinfo($filename, PATHINFO_FILENAME)));
+
+        return mb_substr($name !== '' ? $name : 'Dataset', 0, 120);
+    }
+
     private function validated(Request $request, bool $fileRequired): array
     {
         $maxKb = config('waf.dataset_max_mb') * 1024;
 
         $data = $request->validate([
             'file' => [$fileRequired ? 'required' : 'nullable', 'file', 'extensions:csv,txt', "max:{$maxKb}"],
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['nullable', 'string', 'max:120'],
             'category' => ['nullable', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'text_column' => ['required', 'string', 'max:120'],
-            'label_column' => ['required', 'string', 'max:120'],
+            'text_column' => ['nullable', 'string', 'max:120'],
+            'label_column' => ['nullable', 'string', 'max:120'],
+            'default_label' => ['nullable', 'in:0,1'],
             'enabled' => ['nullable', 'boolean'],
         ], [
             'file.max' => 'Ukuran file maksimal ' . config('waf.dataset_max_mb') . ' MB.',
             'file.extensions' => 'File harus berformat .csv.',
         ]);
-        $data['enabled'] = $request->boolean('enabled');
+        // An upload without the field is meant to be trained on.
+        $data['enabled'] = $request->boolean('enabled', true);
+        unset($data['default_label']);
 
         return $data;
     }

@@ -891,11 +891,10 @@ async function readCsvHeader(file) {
 
 function fillColumnSelects(columns, textSel, labelSel, current = {}) {
   const named = columns.filter(Boolean);
-  const options = `<option value="">Pilih kolom</option>${named.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}`;
-  [textSel, labelSel].forEach(sel => { sel.innerHTML = options; sel.disabled = named.length === 0; });
-  const guess = (re) => named.find(c => re.test(c)) ?? '';
-  textSel.value = current.text ?? guess(/^(text|query|payload|sentence|content|input|request|data)$/i);
-  labelSel.value = current.label ?? guess(/^(label|class|target|is_?attack|y)$/i);
+  const options = `<option value="">Otomatis</option>${named.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}`;
+  [textSel, labelSel].forEach(sel => { sel.innerHTML = options; });
+  textSel.value = current.text ?? '';
+  labelSel.value = current.label ?? '';
 }
 
 // ═════════════════════════════ Datasets & training ═════════════════════════════
@@ -1016,8 +1015,7 @@ function initDatasets(routes, onEnter) {
     }
   }
 
-  $('#train-start')?.addEventListener('click', async () => {
-    if (!window.confirm('Latih ulang model dengan semua dataset yang dipakai? Proses berjalan di latar belakang dan biasanya memakan 1–5 menit. Model lama tetap melayani deteksi sampai selesai.')) return;
+  async function startTraining() {
     try {
       const res = await api(routes.training, { method: 'POST' });
       lastState = 'queued';
@@ -1025,6 +1023,10 @@ function initDatasets(routes, onEnter) {
     } catch (err) {
       toast(err.message);
     }
+  }
+
+  $('#train-start')?.addEventListener('click', () => {
+    if (window.confirm('Latih ulang model dengan semua dataset yang dipakai? Proses berjalan di latar belakang dan biasanya memakan 1–5 menit. Model lama tetap melayani deteksi sampai selesai.')) startTraining();
   });
 
   // ── Table actions ──
@@ -1099,10 +1101,7 @@ function initDatasets(routes, onEnter) {
       showError('');
       if (!file) return;
       try {
-        const cols = await readCsvHeader(file);
-        if (cols.filter(Boolean).length < 2) showError('Baris pertama file harus berisi minimal dua nama kolom yang dipisah koma.');
-        fillColumnSelects(cols, textSel, labelSel);
-        if (!form.elements.name.value) form.elements.name.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        fillColumnSelects(await readCsvHeader(file), textSel, labelSel);
       } catch {
         showError('File tidak bisa dibaca.');
       }
@@ -1114,7 +1113,8 @@ function initDatasets(routes, onEnter) {
     resetForm = () => {
       form.reset();
       form.elements.id.value = '';
-      [textSel, labelSel].forEach(s => { s.innerHTML = '<option value="">Pilih file dulu</option>'; s.disabled = true; });
+      fillColumnSelects([], textSel, labelSel);
+      $('#ds-advanced').open = false;
       $('#dataset-form-title').textContent = 'Tambah dataset';
       hint.textContent = hint.dataset.defaultHint;
       $('#dataset-form-cancel').hidden = true;
@@ -1132,6 +1132,7 @@ function initDatasets(routes, onEnter) {
       $('#dataset-form-title').textContent = `Ubah dataset: ${d.name}`;
       hint.textContent = 'Kosongkan bila tidak mengganti file. File baru menggantikan file lama.';
       $('#dataset-form-cancel').hidden = false;
+      $('#ds-advanced').open = true;
       $('#dataset-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
       form.elements.name.focus({ preventScroll: true });
     };
@@ -1143,7 +1144,6 @@ function initDatasets(routes, onEnter) {
       const id = form.elements.id.value;
       const file = form.elements.file.files[0];
       if (!id && !file) return showError('Pilih file CSV terlebih dahulu.');
-      if (!textSel.value || !labelSel.value) return showError('Pilih kolom teks dan kolom label.');
 
       const fd = new FormData(form);
       fd.delete('id');
@@ -1158,13 +1158,18 @@ function initDatasets(routes, onEnter) {
         const res = await api(id ? itemUrl(id) : routes.datasetStore, { method: 'POST', body: fd });
         const d = res.data;
         toast(`Dataset "${d.name}" disimpan: ${nf.format(d.normal_rows)} normal, ${nf.format(d.attack_rows)} serangan.`);
+        const retrain = $('#ds-retrain')?.checked && file && d.enabled;
         resetForm();
-        load();
+        await load();
+        if (retrain) {
+          await startTraining();
+          view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       } catch (err) {
         showError(err.message);
       } finally {
         btn.disabled = false;
-        label.textContent = 'Simpan dataset';
+        label.textContent = 'Unggah dataset';
       }
     });
   }

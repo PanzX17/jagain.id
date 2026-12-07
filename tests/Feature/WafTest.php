@@ -207,4 +207,59 @@ class WafTest extends TestCase
             @unlink($tmpPath);
         }
     }
+
+    public function test_dataset_upload_detects_columns_without_being_told(): void
+    {
+        $admin = $this->user('admin');
+        $upload = fn (string $name, string $csv, array $extra = []) => $this->actingAs($admin)->post(
+            '/app/datasets',
+            ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent($name, $csv)] + $extra,
+            ['Accept' => 'application/json'],
+        );
+
+        // Payload list only: commas and a leading quote must survive.
+        $upload('payload_baru.csv', "payload\n\" or 1=1 --\nunion select a,b,c\n", ['default_label' => '1'])
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'payload baru')
+            ->assertJsonPath('data.attack_rows', 2)
+            ->assertJsonPath('data.text_column', 'payload');
+
+        // No header at all.
+        $upload('normal.csv', "halo dunia\nlaporan bulanan\n", ['default_label' => '0'])
+            ->assertCreated()->assertJsonPath('data.normal_rows', 2);
+
+        // A labelled file keeps its own columns and labels.
+        $upload('campuran.csv', ",Sentence,Label\n0,<script>,1\n1,beranda,0\n", ['default_label' => '1'])
+            ->assertCreated()
+            ->assertJsonPath('data.text_column', 'Sentence')
+            ->assertJsonPath('data.normal_rows', 1)
+            ->assertJsonPath('data.attack_rows', 1);
+
+        $upload('acak.csv', "a,b\nx,y\n", ['default_label' => '1'])->assertJsonValidationErrors('file');
+
+        \Illuminate\Support\Facades\File::deleteDirectory(config('waf.dataset_dir'));
+    }
+
+    public function test_jagain_filter_blocks_strips_secrets_and_fails_open(): void
+    {
+        config(['services.jagain.url' => 'https://waf.test', 'services.jagain.key' => 'swaf_test']);
+        Http::fake(['waf.test/*' => Http::sequence()
+            ->push(['action' => 'BLOCKED', 'log_id' => 7])
+            ->push(['action' => 'ALLOWED'])
+            ->push('', 500)]);
+
+        $this->get('/?q=1%27%20OR%201')->assertForbidden()->assertSee('Kode insiden: #7');
+
+        $this->post('/login', ['email' => 'a@b.test', 'password' => 'rahasia', 'card_number' => '4111', 'nik' => '317'])
+            ->assertStatus(302);
+        Http::assertSent(fn ($r) => str_contains($r['body'], 'a@b.test')
+            && !str_contains($r['body'], 'rahasia') && !str_contains($r['body'], '4111') && !str_contains($r['body'], '317'));
+
+        $this->get('/?q=halo')->assertOk();
+
+        // No input, and the WAF's own API: never inspected.
+        $this->get('/')->assertOk();
+        $this->getJson('/api/v1/ping?x=1');
+        Http::assertSentCount(3);
+    }
 }

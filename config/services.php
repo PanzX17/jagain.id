@@ -35,6 +35,12 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost'), '/') . '/auth/google/callback'),
     ],
 
+    // Filter jagain.id untuk situs ini. Tidak aktif selama url atau key kosong.
+    'jagain' => [
+        'url' => env('JAGAIN_URL'),
+        'key' => env('JAGAIN_API_KEY'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
