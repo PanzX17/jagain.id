@@ -37,6 +37,8 @@ class JagainWaf
             return $response;
         };
 
+        $typed = [];
+
         try {
             $verdict = Http::timeout(2)->connectTimeout(1)->acceptJson()
                 ->withHeaders(['X-API-Key' => config('services.jagain.key')])
@@ -58,6 +60,7 @@ class JagainWaf
                 $fields = $request->isJson() ? $request->json() : $request->request;
                 foreach (array_keys($fields->all()) as $name) {
                     if (!preg_match('/token|csrf|_method|remember/i', $name)) {
+                        $typed[$name] = $fields->get($name);
                         $fields->set($name, bin2hex(random_bytes(8)) . (stripos($name, 'mail') !== false ? '@example.invalid' : ''));
                     }
                 }
@@ -69,7 +72,18 @@ class JagainWaf
             report($e); // WAF tidak terjangkau: request tetap diteruskan (fail-open)
         }
 
-        return $remember($next($request));
+        $response = $next($request);
+
+        // Form yang diisi ulang harus berisi ketikan pengunjung, bukan nilai acak.
+        if ($typed && $request->hasSession() && $request->session()->has('_old_input')) {
+            $session = $request->session();
+            $old = $session->get('_old_input');
+            $session->reflash();
+            $session->put('_old_input', array_replace($old, array_intersect_key($typed, $old)));
+            $session->save();
+        }
+
+        return $remember($response);
     }
 }
 

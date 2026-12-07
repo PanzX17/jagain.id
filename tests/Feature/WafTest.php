@@ -280,6 +280,8 @@ class WafTest extends TestCase
         $this->post('/login', ['email' => 'user@test.local', 'password' => 'password123'])
             ->assertRedirect()->assertSessionHasErrors('email')->assertDontSee('DITOLAK');
         $this->assertGuest();
+        // Form diisi ulang dengan ketikan asli, bukan alamat acak.
+        $this->assertSame('user@test.local', session()->getOldInput('email'));
     }
 
     public function test_jagain_filter_blocks_strips_secrets_and_fails_open(): void

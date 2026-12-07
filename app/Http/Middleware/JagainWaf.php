@@ -46,6 +46,8 @@ class JagainWaf
             return $response;
         };
 
+        $typed = [];
+
         try {
             $verdict = Http::timeout(2)->connectTimeout(2)->acceptJson()
                 ->withHeaders(['X-API-Key' => $key])
@@ -64,7 +66,7 @@ class JagainWaf
             if ($verdict->status() !== 200) {
                 Log::error('jagain.id membalas HTTP ' . $verdict->status() . ', request diteruskan.');
             } elseif ($verdict->json('decoy')) {
-                $this->decoy($request); // aplikasi menjawab "salah" sendiri; payload tidak pernah sampai
+                $typed = $this->decoy($request); // aplikasi menjawab "salah" sendiri; payload tidak pernah sampai
             } elseif ($verdict->json('page')) {
                 return $remember(response($verdict->json('page'), (int) $verdict->json('page_status', 403))
                     ->header('Content-Type', 'text/html; charset=UTF-8'));
@@ -76,19 +78,40 @@ class JagainWaf
             Log::error('jagain.id tidak terjangkau, request diteruskan: ' . $e->getMessage());
         }
 
-        return $remember($next($request));
+        $response = $next($request);
+        $this->showTyped($request, $typed);
+
+        return $remember($response);
     }
 
-    private function decoy(Request $request): void
+    /** Ganti isi field dengan nilai acak; kembalikan apa yang sebenarnya diketik. */
+    private function decoy(Request $request): array
     {
+        $typed = [];
         $fields = $request->isJson() ? $request->json() : $request->request;
         foreach ($fields->all() as $key => $value) {
             if (!preg_match('/token|csrf|_method|remember/i', (string) $key)) {
+                $typed[$key] = $value;
                 $fake = bin2hex(random_bytes(8));
                 $fields->set($key, preg_match('/mail/i', (string) $key) ? "{$fake}@example.invalid" : $fake);
             }
         }
         $request->query->replace([]);
+
+        return $typed;
+    }
+
+    /** Form yang diisi ulang harus berisi ketikan pengunjung, bukan nilai acak yang membocorkan pengecoh. */
+    private function showTyped(Request $request, array $typed): void
+    {
+        if ($typed === [] || !$request->hasSession() || !$request->session()->has('_old_input')) {
+            return;
+        }
+        $session = $request->session();
+        $old = $session->get('_old_input');
+        $session->reflash(); // sesi sudah disimpan sekali; tanpa ini pesan errornya ikut hilang
+        $session->put('_old_input', array_replace($old, array_intersect_key($typed, $old)));
+        $session->save();
     }
 
     private function strip(array $data): array
