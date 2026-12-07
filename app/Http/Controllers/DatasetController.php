@@ -36,9 +36,9 @@ class DatasetController extends Controller
 
         $data['name'] ??= $this->nameFrom($file->getClientOriginalName());
 
-        $dataset = $this->manager->create($file, $data, $request->user()->id, $request->input('default_label'));
+        $dataset = $this->manager->create($file, $data, $request->user()->id, $request->input('default_label'), $request->boolean('merge_labels'));
 
-        return response()->json(['status' => 'success', 'data' => $dataset->toApiArray()], 201);
+        return response()->json(['status' => 'success', 'data' => $dataset->toApiArray(), 'label_counts' => (object) $this->manager->mergedLabels], 201);
     }
 
     public function update(Request $request, Dataset $dataset): JsonResponse
@@ -49,9 +49,9 @@ class DatasetController extends Controller
 
         $data['name'] ??= $dataset->name;
 
-        $dataset = $this->manager->update($dataset, $data, $file, $request->user()->id, $request->input('default_label'));
+        $dataset = $this->manager->update($dataset, $data, $file, $request->user()->id, $request->input('default_label'), $request->boolean('merge_labels'));
 
-        return response()->json(['status' => 'success', 'data' => $dataset->toApiArray()]);
+        return response()->json(['status' => 'success', 'data' => $dataset->toApiArray(), 'label_counts' => (object) $this->manager->mergedLabels]);
     }
 
     public function destroy(Dataset $dataset): JsonResponse
@@ -115,6 +115,7 @@ class DatasetController extends Controller
             'text_column' => ['nullable', 'string', 'max:120'],
             'label_column' => ['nullable', 'string', 'max:120'],
             'default_label' => ['nullable', 'in:0,1'],
+            'merge_labels' => ['nullable', 'boolean'],
             'enabled' => ['nullable', 'boolean'],
         ], [
             'file.max' => 'Ukuran file maksimal ' . config('waf.dataset_max_mb') . ' MB.',
@@ -122,7 +123,7 @@ class DatasetController extends Controller
         ]);
         // An upload without the field is meant to be trained on.
         $data['enabled'] = $request->boolean('enabled', true);
-        unset($data['default_label']);
+        unset($data['default_label'], $data['merge_labels']);
 
         return $data;
     }

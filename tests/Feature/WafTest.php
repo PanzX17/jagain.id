@@ -240,6 +240,36 @@ class WafTest extends TestCase
         \Illuminate\Support\Facades\File::deleteDirectory(config('waf.dataset_dir'));
     }
 
+    public function test_dataset_labels_can_be_merged_into_normal_and_attack(): void
+    {
+        $admin = $this->user('admin');
+        $upload = fn (string $csv, array $extra = []) => $this->actingAs($admin)->post(
+            '/app/datasets',
+            ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('kelas.csv', $csv)] + $extra,
+            ['Accept' => 'application/json'],
+        );
+        $csv = "url,parameter,label\n/a,nama=budi,0\n/b,q=' or 1=1,1\n/c,x=;cat /etc/passwd,3\n/d,<?php,4\n";
+
+        $upload($csv)->assertJsonValidationErrors('file');
+
+        $upload($csv, ['merge_labels' => '1', 'text_column' => 'parameter'])
+            ->assertCreated()
+            ->assertJsonPath('data.normal_rows', 1)
+            ->assertJsonPath('data.attack_rows', 3)
+            ->assertJsonPath('label_counts.3', 1);
+
+        $upload("payload,attack_type\nhalo,norm\n<script>,xss\n", ['merge_labels' => '1'])
+            ->assertCreated()
+            ->assertJsonPath('data.normal_rows', 1)
+            ->assertJsonPath('data.attack_rows', 1);
+
+        // An id column picked as the label must not be turned into attacks.
+        $ids = "payload,label\n" . implode('', array_map(fn ($i) => "teks,{$i}\n", range(1, 30)));
+        $upload($ids, ['merge_labels' => '1'])->assertJsonValidationErrors('file');
+
+        \Illuminate\Support\Facades\File::deleteDirectory(config('waf.dataset_dir'));
+    }
+
     public function test_jagain_filter_blocks_strips_secrets_and_fails_open(): void
     {
         config(['services.jagain.url' => 'https://waf.test', 'services.jagain.key' => 'swaf_test']);

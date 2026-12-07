@@ -209,7 +209,7 @@ function toast(message) {
   el.textContent = message;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
+  toastTimer = setTimeout(() => { el.hidden = true; }, Math.max(3500, String(message).length * 60));
 }
 
 async function api(url, { method = 'GET', body } = {}) {
@@ -1157,7 +1157,8 @@ function initDatasets(routes, onEnter) {
       try {
         const res = await api(id ? itemUrl(id) : routes.datasetStore, { method: 'POST', body: fd });
         const d = res.data;
-        toast(`Dataset "${d.name}" disimpan: ${nf.format(d.normal_rows)} normal, ${nf.format(d.attack_rows)} serangan.`);
+        const merged = Object.entries(res.label_counts ?? {}).map(([k, n]) => `${k}: ${nf.format(n)}`).join(', ');
+        toast(`Dataset "${d.name}" disimpan: ${nf.format(d.normal_rows)} normal, ${nf.format(d.attack_rows)} serangan.${merged ? ` Label asli: ${merged}.` : ''}`);
         const retrain = $('#ds-retrain')?.checked && file && d.enabled;
         resetForm();
         await load();

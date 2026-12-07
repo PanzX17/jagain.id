@@ -88,6 +88,13 @@
             </select>
             <p class="field-hint">Diabaikan bila file sudah punya kolom label berisi 0 atau 1.</p>
           </div>
+          <div class="md:col-span-2">
+            <label class="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" name="merge_labels" value="1" class="size-4 rounded border-slate-300 dark:border-slate-600 accent-blue-700 dark:accent-blue-500">
+              Label selain normal dianggap serangan
+            </label>
+            <p class="field-hint">Untuk label berupa jenis serangan (1, 3, 4) atau kata (sqli, anom). Nilai 0, normal, dan benign tetap normal.</p>
+          </div>
           @if ($canTrain)
             <label class="md:col-span-2 flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200 cursor-pointer">
               <input type="checkbox" id="ds-retrain" checked class="size-4 rounded border-slate-300 dark:border-slate-600 accent-blue-700 dark:accent-blue-500">

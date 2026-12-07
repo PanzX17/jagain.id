@@ -19,7 +19,13 @@ class DatasetManager
     // Header names recognised without asking the uploader, in priority order.
     private const TEXT_NAMES = ['payload', 'payloads', 'sentence', 'query', 'text', 'teks', 'kalimat', 'content', 'request', 'input', 'url', 'data'];
 
-    private const LABEL_NAMES = ['label', 'labels', 'class', 'classification', 'target', 'is_attack', 'is_malicious', 'y'];
+    private const LABEL_NAMES = ['label', 'labels', 'attack_type', 'class', 'classification', 'target', 'is_attack', 'is_malicious', 'y'];
+
+    // Label values meaning "not an attack" when labels are merged into 0/1.
+    private const NORMAL_VALUES = ['0', '0.0', 'normal', 'norm', 'benign', 'safe', 'legitimate', 'aman'];
+
+    /** @var array<string, int> Rows per original label of the last file whose labels were merged. */
+    public array $mergedLabels = [];
 
     public function dir(): string
     {
@@ -110,7 +116,7 @@ class DatasetManager
         fclose($fh);
 
         if ($badRows) {
-            $fail('Label harus 0 (normal) atau 1 (serangan). Nilai tidak valid di ' . implode(', ', $badRows) . '.');
+            $fail('Label harus 0 (normal) atau 1 (serangan). Nilai tidak valid di ' . implode(', ', $badRows) . '. Bila itu jenis serangan, centang "Label selain normal dianggap serangan".');
         }
         if ($stats['normal_rows'] + $stats['attack_rows'] === 0) {
             $fail('Tidak ada baris data yang valid.');
@@ -257,12 +263,57 @@ class DatasetManager
     }
 
     /**
+     * Write a temporary payload,label CSV where normal values become 0 and every other label becomes 1.
+     */
+    private function mergeLabels(string $path, int $textIdx, int $labelIdx): string
+    {
+        $out = tempnam(sys_get_temp_dir(), 'ds');
+        $to = fopen($out, 'w');
+        fputcsv($to, ['payload', 'label'], ',', '"', '');
+
+        $counts = [];
+        $from = fopen($path, 'r');
+        fgetcsv($from, 0, ',', '"', '');
+        while (($row = fgetcsv($from, 0, ',', '"', '')) !== false) {
+            $label = trim((string) ($row[$labelIdx] ?? ''));
+            if ($row === [null] || $label === '') {
+                continue;
+            }
+            $key = mb_substr($label, 0, 30);
+            $counts[$key] = ($counts[$key] ?? 0) + 1;
+            // Many distinct values means this is not a label column (an id, free text, ...).
+            if (count($counts) > 20) {
+                fclose($from);
+                fclose($to);
+                @unlink($out);
+                throw ValidationException::withMessages(['file' => 'Kolom label berisi lebih dari 20 nilai berbeda. Pilih kolom label yang benar di Pengaturan lanjutan.']);
+            }
+            $normal = in_array(mb_strtolower($label), self::NORMAL_VALUES, true);
+            fputcsv($to, [(string) ($row[$textIdx] ?? ''), $normal ? '0' : '1'], ',', '"', '');
+        }
+        fclose($from);
+        fclose($to);
+        $this->mergedLabels = $counts;
+
+        return $out;
+    }
+
+    /**
      * Prepare, validate and store an uploaded file. Returns the dataset attributes that describe it.
      */
-    private function store(UploadedFile $file, array $attrs, ?string $defaultLabel): array
+    private function store(UploadedFile $file, array $attrs, ?string $defaultLabel, bool $merge): array
     {
         $original = $file->getRealPath();
         $source = $this->prepare($original, $attrs['text_column'] ?? null, $attrs['label_column'] ?? null, $defaultLabel);
+        $this->mergedLabels = [];
+        if ($merge && $source['path'] === $original) {
+            $header = $this->header($original);
+            $textIdx = array_search($source['text_column'], $header, true);
+            $labelIdx = array_search($source['label_column'], $header, true);
+            if ($textIdx !== false && $labelIdx !== false && $textIdx !== $labelIdx) {
+                $source = ['path' => $this->mergeLabels($original, $textIdx, $labelIdx), 'text_column' => 'payload', 'label_column' => 'label'];
+            }
+        }
         $converted = $source['path'] !== $original;
         try {
             $stats = $this->analyze($source['path'], $source['text_column'], $source['label_column']);
@@ -285,9 +336,9 @@ class DatasetManager
         ];
     }
 
-    public function create(UploadedFile $file, array $attrs, ?int $userId, ?string $defaultLabel = null): Dataset
+    public function create(UploadedFile $file, array $attrs, ?int $userId, ?string $defaultLabel = null, bool $merge = false): Dataset
     {
-        $attrs = array_merge($attrs, $this->store($file, $attrs, $defaultLabel), ['uploaded_by' => $userId]);
+        $attrs = array_merge($attrs, $this->store($file, $attrs, $defaultLabel, $merge), ['uploaded_by' => $userId]);
 
         $dataset = Dataset::create($attrs);
         $this->writeManifest();
@@ -295,11 +346,11 @@ class DatasetManager
         return $dataset;
     }
 
-    public function update(Dataset $dataset, array $attrs, ?UploadedFile $file, ?int $userId, ?string $defaultLabel = null): Dataset
+    public function update(Dataset $dataset, array $attrs, ?UploadedFile $file, ?int $userId, ?string $defaultLabel = null, bool $merge = false): Dataset
     {
         if ($file) {
             $old = $dataset->path();
-            $attrs = array_merge($attrs, $this->store($file, $attrs, $defaultLabel), ['uploaded_by' => $userId]);
+            $attrs = array_merge($attrs, $this->store($file, $attrs, $defaultLabel, $merge), ['uploaded_by' => $userId]);
             if (is_file($old)) {
                 @unlink($old);
             }

@@ -65,7 +65,7 @@ class DatasetAndIntegrationTest extends TestCase
         $admin = $this->user('admin');
 
         $this->upload($admin, "payload,label\nabc,2\n")->assertStatus(422)
-            ->assertJsonFragment(['file' => ['Label harus 0 (normal) atau 1 (serangan). Nilai tidak valid di baris 2 ("2").']]);
+            ->assertJsonFragment(['file' => ['Label harus 0 (normal) atau 1 (serangan). Nilai tidak valid di baris 2 ("2"). Bila itu jenis serangan, centang "Label selain normal dianggap serangan".']]);
         $this->upload($admin, "payload;label\nabc;1\n")->assertStatus(422);
         $this->upload($admin, "text,label\nabc,1\n")->assertStatus(422); // column "payload" missing
         $this->assertSame(0, Dataset::count());
